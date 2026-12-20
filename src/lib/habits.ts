@@ -16,6 +16,7 @@ export type HabitLite = Pick<
   | "scheduled_weekdays"
   | "minimum_value"
   | "auto_source"
+  | "time_of_day"
 >;
 export type LogLite = Pick<HabitLog, "habit_id" | "date" | "status" | "value">;
 export type PauseLite = Pick<Pause, "habit_id" | "start_date" | "end_date">;
@@ -124,9 +125,38 @@ export function periodProgress(
   return { current, target: habit.target_value ?? 1 };
 }
 
+/**
+ * "Obligatorio hoy": diario, o con días fijos que incluyen hoy.
+ * Los semanales/mensuales sin días fijos son flexibles: se hacen cuando se puede.
+ */
+export function isDueOn(habit: HabitLite, date: ISODate): boolean {
+  if (!isScheduledOn(habit, date)) return false;
+  return habit.target_period === "daily" || (habit.scheduled_weekdays?.length ?? 0) > 0;
+}
+
+/** Orden del día: por hora sugerida (sin hora al final) y después por orden manual. */
+export function compareChronological(
+  a: Pick<Habit, "time_of_day" | "sort_order">,
+  b: Pick<Habit, "time_of_day" | "sort_order">,
+): number {
+  if (a.time_of_day && b.time_of_day && a.time_of_day !== b.time_of_day) {
+    return a.time_of_day < b.time_of_day ? -1 : 1;
+  }
+  if (a.time_of_day && !b.time_of_day) return -1;
+  if (!a.time_of_day && b.time_of_day) return 1;
+  return a.sort_order - b.sort_order;
+}
+
+/** "07:30:00" → "07:30" */
+export function formatTime(time: string | null): string | null {
+  return time ? time.slice(0, 5) : null;
+}
+
 export type TodayState = {
   habitId: string;
   scheduled: boolean;
+  /** Obligatorio hoy (ver isDueOn). */
+  due: boolean;
   paused: boolean;
   status: LogStatus | null;
   value: number;
@@ -142,18 +172,19 @@ export function todayState(
   pauses: PauseLite[],
 ): TodayState {
   const scheduled = isScheduledOn(habit, today);
+  const due = isDueOn(habit, today);
   const paused = isPausedOn(habit.id, today, pauses);
   const status = todayLog?.status ?? null;
   const value = Number(todayLog?.value) || 0;
   const doneToday = isCompleted(status);
 
-  // Los diarios siempre cuentan; los semanales/mensuales solo si los hiciste hoy,
+  // Los obligatorios de hoy siempre cuentan; los flexibles solo si los hiciste hoy,
   // así un día sin entrenamiento no te baja el porcentaje.
   const eligible =
     habit.kind === "positive" && !habit.auto_source && scheduled && !paused;
-  const countsToday = eligible && (habit.target_period === "daily" || doneToday);
+  const countsToday = eligible && (due || doneToday);
 
-  return { habitId: habit.id, scheduled, paused, status, value, countsToday, doneToday };
+  return { habitId: habit.id, scheduled, due, paused, status, value, countsToday, doneToday };
 }
 
 export function dayProgress(states: TodayState[]): { done: number; total: number } {

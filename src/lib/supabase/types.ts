@@ -54,6 +54,8 @@ export type Habit = {
   minimum_value: number | null;
   streak_mode: StreakMode;
   calendar_keywords: string[];
+  /** "HH:MM:SS" o nulo. Hora sugerida para ordenar Hoy. */
+  time_of_day: string | null;
   auto_source: "screen_time" | null;
   seed_key: string | null;
   created_at: string;
@@ -180,6 +182,7 @@ export type Database = {
         | "streak_mode"
         | "calendar_keywords"
         | "auto_source"
+        | "time_of_day"
         | "seed_key"
       >;
       habit_logs: Table<HabitLog, Common | "value" | "note" | "source" | "updated_at">;

@@ -264,7 +264,36 @@ export function HabitFormDialog({
             </>
           )}
 
-          <Field label="Días en que toca" hint="Todos encendidos = todos los días.">
+          <Field
+            label="Hora sugerida"
+            htmlFor="time"
+            hint="Opcional. Ordena la pantalla Hoy en el orden en que lo vas a hacer."
+          >
+            <div className="flex gap-2">
+              <Input
+                id="time"
+                type="time"
+                value={values.time_of_day}
+                onChange={(e) => set("time_of_day", e.target.value)}
+                className="h-11 rounded-xl text-base"
+              />
+              {values.time_of_day && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  className="h-11 rounded-xl"
+                  onClick={() => set("time_of_day", "")}
+                >
+                  Quitar
+                </Button>
+              )}
+            </div>
+          </Field>
+
+          <Field
+            label="Días en que toca"
+            hint="Todos encendidos = todos los días. Si un hábito semanal tiene días fijos (por ejemplo, las reuniones), esos días aparece en «Para hoy»."
+          >
             <div className="grid grid-cols-7 gap-1.5">
               {WEEKDAY_ORDER.map((d) => (
                 <button

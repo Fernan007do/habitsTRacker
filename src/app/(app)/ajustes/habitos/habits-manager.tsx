@@ -155,6 +155,7 @@ export function HabitsManager({
                   <span className="block truncate font-medium">{habit.name}</span>
                   <span className="block truncate text-xs text-muted-foreground">
                     {category?.name} · {describeTarget(habit)}
+                    {habit.time_of_day && ` · ${habit.time_of_day.slice(0, 5)}`}
                   </span>
                 </button>
                 <div className="flex shrink-0 items-center">

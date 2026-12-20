@@ -2,13 +2,15 @@
 
 import { useEffect, useMemo, useRef } from "react";
 import Link from "next/link";
-import { ListChecks, ShieldCheck } from "lucide-react";
+import { CalendarClock, ListChecks, ShieldCheck, Sun } from "lucide-react";
 import { EmptyState, PageHeader } from "@/components/page-header";
 import { ProgressRing } from "@/components/progress-ring";
 import { celebrate } from "@/lib/celebrate";
 import { formatLongDate } from "@/lib/dates";
 import {
+  compareChronological,
   dayProgress,
+  formatTime,
   periodProgress,
   todayState,
   type LogLite,
@@ -52,14 +54,44 @@ export function TodayBoard({ today, habits, categories, logs, pauses }: Props) {
     wasComplete.current = complete;
   }, [complete]);
 
+  const categoryById = new Map(categories.map((c) => [c.id, c]));
   const positives = habits.filter(
     (h) => h.kind === "positive" && !h.auto_source && states.get(h.id)?.scheduled,
   );
   const negatives = habits.filter((h) => h.kind === "negative" && !h.auto_source);
 
-  const groups = categories
-    .map((c) => ({ category: c, items: positives.filter((h) => h.category_id === c.id) }))
-    .filter((g) => g.items.length > 0);
+  // 1) Lo obligatorio de hoy, en el orden en que se hace.
+  const dueToday = positives.filter((h) => states.get(h.id)?.due).sort(compareChronological);
+
+  // 2) El resto (metas semanales/mensuales flexibles). Los que ya cumplieron
+  //    la meta del período bajan al final.
+  const periodOf = (h: Habit) => periodProgress(h, allLogs, today);
+  const flexible = positives
+    .filter((h) => !states.get(h.id)?.due)
+    .map((h) => ({ habit: h, period: periodOf(h) }))
+    .sort((a, b) => {
+      const aMet = a.period.current >= a.period.target ? 1 : 0;
+      const bMet = b.period.current >= b.period.target ? 1 : 0;
+      return aMet - bMet || compareChronological(a.habit, b.habit);
+    });
+
+  const renderRow = (habit: Habit, period: { current: number; target: number } | null) => {
+    const category = categoryById.get(habit.category_id);
+    const Row = habit.measure === "quantity" ? QuantityHabitRow : BooleanHabitRow;
+    return (
+      <li key={habit.id}>
+        <Row
+          habit={habit}
+          color={category?.color ?? "#888"}
+          categoryName={category?.name ?? ""}
+          time={formatTime(habit.time_of_day)}
+          state={states.get(habit.id)!}
+          period={period}
+          onChange={(change) => setLog(habit.id, change)}
+        />
+      </li>
+    );
+  };
 
   if (habits.length === 0) {
     return (
@@ -97,49 +129,37 @@ export function TodayBoard({ today, habits, categories, logs, pauses }: Props) {
         </p>
       )}
 
-      <div className="space-y-7">
-        {groups.map(({ category, items }) => (
-          <section key={category.id} aria-labelledby={`cat-${category.id}`}>
-            <h2
-              id={`cat-${category.id}`}
-              className="mb-2 flex items-center gap-2 px-1 text-xs font-semibold tracking-wider text-muted-foreground uppercase"
-            >
-              <span className="size-2 rounded-full" style={{ backgroundColor: category.color }} />
-              {category.name}
-            </h2>
+      <div className="space-y-8">
+        {dueToday.length > 0 && (
+          <section aria-labelledby="sec-hoy">
+            <SectionTitle id="sec-hoy" icon={<Sun className="size-3.5 text-amber-300" />}>
+              Para hoy
+            </SectionTitle>
             <ul className="space-y-2">
-              {items.map((habit) => {
-                const state = states.get(habit.id)!;
-                const period =
-                  habit.target_period === "daily"
-                    ? null
-                    : periodProgress(habit, allLogs, today);
-                const Row = habit.measure === "quantity" ? QuantityHabitRow : BooleanHabitRow;
-                return (
-                  <li key={habit.id}>
-                    <Row
-                      habit={habit}
-                      color={category.color}
-                      state={state}
-                      period={period}
-                      onChange={(change) => setLog(habit.id, change)}
-                    />
-                  </li>
-                );
-              })}
+              {dueToday.map((h) =>
+                renderRow(h, h.target_period === "daily" ? null : periodOf(h)),
+              )}
             </ul>
           </section>
-        ))}
+        )}
+
+        {flexible.length > 0 && (
+          <section aria-labelledby="sec-flex">
+            <SectionTitle id="sec-flex" icon={<CalendarClock className="size-3.5" />}>
+              Cuando puedas
+            </SectionTitle>
+            <p className="-mt-1 mb-3 px-1 text-xs text-muted-foreground">
+              Metas de la semana o del mes, sin día fijo. Si los hacés hoy, suman al día.
+            </p>
+            <ul className="space-y-2">{flexible.map(({ habit, period }) => renderRow(habit, period))}</ul>
+          </section>
+        )}
 
         {negatives.length > 0 && (
           <section aria-labelledby="cat-evitar">
-            <h2
-              id="cat-evitar"
-              className="mb-2 flex items-center gap-2 px-1 text-xs font-semibold tracking-wider text-muted-foreground uppercase"
-            >
-              <ShieldCheck className="size-3.5 text-red-400" />
+            <SectionTitle id="cat-evitar" icon={<ShieldCheck className="size-3.5 text-red-400" />}>
               A evitar
-            </h2>
+            </SectionTitle>
             <ul className="space-y-2">
               {negatives.map((habit) => (
                 <li key={habit.id}>
@@ -155,5 +175,25 @@ export function TodayBoard({ today, habits, categories, logs, pauses }: Props) {
         )}
       </div>
     </>
+  );
+}
+
+function SectionTitle({
+  id,
+  icon,
+  children,
+}: {
+  id: string;
+  icon: React.ReactNode;
+  children: React.ReactNode;
+}) {
+  return (
+    <h2
+      id={id}
+      className="mb-2 flex items-center gap-2 px-1 text-xs font-semibold tracking-wider text-muted-foreground uppercase"
+    >
+      {icon}
+      {children}
+    </h2>
   );
 }

@@ -53,6 +53,16 @@ describe("formToPayload", () => {
   });
 });
 
+describe("hora sugerida", () => {
+  it("vacía = null, válida se guarda, inválida se rechaza", () => {
+    const empty = formToPayload(form({ time_of_day: "" }));
+    expect(empty.ok && empty.data.time_of_day).toBeNull();
+    const ok = formToPayload(form({ time_of_day: "07:30" }));
+    expect(ok.ok && ok.data.time_of_day).toBe("07:30");
+    expect(formToPayload(form({ time_of_day: "25:00" }))).toMatchObject({ ok: false });
+  });
+});
+
 describe("describeTarget", () => {
   it("describe metas en castellano", () => {
     const base = { kind: "positive" as const, minimum_value: null, unit: null };

@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
+  compareChronological,
   dayProgress,
+  isDueOn,
   formatValue,
   isPausedOn,
   isScheduledOn,
@@ -22,6 +24,7 @@ const base: HabitLite = {
   scheduled_weekdays: null,
   minimum_value: null,
   auto_source: null,
+  time_of_day: null,
 };
 
 const guitarra: HabitLite = {
@@ -144,5 +147,35 @@ describe("todayState y dayProgress", () => {
     const a = todayState(guitarra, { habit_id: "guitarra", date: today, status: "minimum", value: 5 }, today, []);
     const b = todayState({ ...guitarra, id: "g2" }, { habit_id: "g2", date: today, status: "missed", value: 2 }, today, []);
     expect(dayProgress([a, b])).toEqual({ done: 1, total: 2 });
+  });
+});
+
+describe("isDueOn y orden cronológico", () => {
+  it("diarios y semanales con días fijos son obligatorios; los flexibles no", () => {
+    expect(isDueOn(base, "2026-12-20")).toBe(true);
+    expect(isDueOn(entrenamiento, "2026-12-20")).toBe(false);
+    const reuniones = { ...entrenamiento, target_value: 2, scheduled_weekdays: [0, 4] };
+    expect(isDueOn(reuniones, "2026-12-20")).toBe(true); // domingo
+    expect(isDueOn(reuniones, "2026-12-21")).toBe(false); // lunes
+  });
+
+  it("un semanal con días fijos cuenta en el día aunque no esté hecho", () => {
+    const reuniones = { ...entrenamiento, id: "r", scheduled_weekdays: [0] };
+    expect(dayProgress([todayState(reuniones, undefined, "2026-12-20", [])])).toEqual({ done: 0, total: 1 });
+  });
+
+  it("ordena por hora, sin hora al final, y desempata por orden manual", () => {
+    const list = [
+      { id: "sin-hora-2", time_of_day: null, sort_order: 2 },
+      { id: "noche", time_of_day: "22:30:00", sort_order: 1 },
+      { id: "sin-hora-1", time_of_day: null, sort_order: 1 },
+      { id: "mañana", time_of_day: "07:00:00", sort_order: 9 },
+    ];
+    expect(list.sort(compareChronological).map((h) => h.id)).toEqual([
+      "mañana",
+      "noche",
+      "sin-hora-1",
+      "sin-hora-2",
+    ]);
   });
 });

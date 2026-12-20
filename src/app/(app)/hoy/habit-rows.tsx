@@ -24,10 +24,23 @@ import type { LogChange } from "./use-today-logs";
 type RowProps = {
   habit: Habit;
   color: string;
+  categoryName: string;
+  /** "07:30" o nulo */
+  time: string | null;
   state: TodayState;
   period: { current: number; target: number } | null;
   onChange: (change: LogChange) => void;
 };
+
+/** Etiqueta chica arriba del nombre: categoría y hora sugerida. */
+function RowTag({ categoryName, color, time }: { categoryName: string; color: string; time: string | null }) {
+  return (
+    <span className="block truncate text-[11px] font-semibold tracking-wide uppercase" style={{ color }}>
+      {categoryName}
+      {time && <span className="text-muted-foreground"> · {time}</span>}
+    </span>
+  );
+}
 
 const PERIOD_LABEL = { daily: "hoy", weekly: "esta semana", monthly: "este mes" } as const;
 
@@ -65,7 +78,7 @@ const rowClass =
 // ---------------------------------------------------------------------------
 // Sí/no
 // ---------------------------------------------------------------------------
-export function BooleanHabitRow({ habit, color, state, period, onChange }: RowProps) {
+export function BooleanHabitRow({ habit, color, categoryName, time, state, period, onChange }: RowProps) {
   const { pulseKey, pulse } = usePulse();
   const done = isCompleted(state.status);
 
@@ -99,6 +112,7 @@ export function BooleanHabitRow({ habit, color, state, period, onChange }: RowPr
       >
         <HabitIcon habit={habit} color={color} done={done} />
         <span className="min-w-0 flex-1">
+          <RowTag categoryName={categoryName} color={color} time={time} />
           <span className={cn("block truncate font-medium", done && "text-muted-foreground")}>
             {habit.name}
           </span>
@@ -150,7 +164,15 @@ function MinimumButton({
 // ---------------------------------------------------------------------------
 // Cantidad (horas, minutos, veces)
 // ---------------------------------------------------------------------------
-export function QuantityHabitRow({ habit, color, state, period, onChange }: RowProps) {
+export function QuantityHabitRow({
+  habit,
+  color,
+  categoryName,
+  time,
+  state,
+  period,
+  onChange,
+}: RowProps) {
   const [open, setOpen] = useState(false);
   const [custom, setCustom] = useState("");
   const { pulseKey, pulse } = usePulse();
@@ -207,7 +229,10 @@ export function QuantityHabitRow({ habit, color, state, period, onChange }: RowP
       >
         <HabitIcon habit={habit} color={color} done={done} />
         <span className="min-w-0 flex-1 space-y-1.5">
-          <span className="block truncate font-medium">{habit.name}</span>
+          <span className="block">
+            <RowTag categoryName={categoryName} color={color} time={time} />
+            <span className="block truncate font-medium">{habit.name}</span>
+          </span>
           <span className="block text-xs text-muted-foreground tabular-nums">{subtitle}</span>
           <ProgressBar value={barValue} color={color} />
         </span>

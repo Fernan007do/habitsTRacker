@@ -14,6 +14,7 @@ export type HabitFormValues = {
   scheduled_weekdays: number[]; // vacío = todos los días
   streak_mode: Habit["streak_mode"];
   calendar_keywords: string;
+  time_of_day: string; // "HH:MM" o vacío
 };
 
 export type HabitPayload = Pick<
@@ -30,6 +31,7 @@ export type HabitPayload = Pick<
   | "scheduled_weekdays"
   | "streak_mode"
   | "calendar_keywords"
+  | "time_of_day"
 >;
 
 export function emptyHabitForm(categoryId = ""): HabitFormValues {
@@ -46,6 +48,7 @@ export function emptyHabitForm(categoryId = ""): HabitFormValues {
     scheduled_weekdays: [],
     streak_mode: "strict",
     calendar_keywords: "",
+    time_of_day: "",
   };
 }
 
@@ -63,6 +66,7 @@ export function habitToForm(h: Habit): HabitFormValues {
     scheduled_weekdays: h.scheduled_weekdays ?? [],
     streak_mode: h.streak_mode,
     calendar_keywords: h.calendar_keywords.join(", "),
+    time_of_day: h.time_of_day?.slice(0, 5) ?? "",
   };
 }
 
@@ -84,6 +88,11 @@ export function formToPayload(
     .split(",")
     .map((k) => k.trim())
     .filter(Boolean);
+  const time = v.time_of_day.trim();
+  if (time && !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) {
+    return { ok: false, error: "La hora tiene que tener el formato HH:MM." };
+  }
+  const time_of_day = time || null;
   const weekdays =
     v.scheduled_weekdays.length === 0 || v.scheduled_weekdays.length === 7
       ? null
@@ -105,6 +114,7 @@ export function formToPayload(
         scheduled_weekdays: weekdays,
         streak_mode: "strict",
         calendar_keywords: keywords,
+        time_of_day,
       },
     };
   }
@@ -140,6 +150,7 @@ export function formToPayload(
       scheduled_weekdays: weekdays,
       streak_mode: v.streak_mode,
       calendar_keywords: keywords,
+      time_of_day,
     },
   };
 }

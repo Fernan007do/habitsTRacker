@@ -25,6 +25,9 @@ App web personal para seguir mis hábitos. Next.js 16, Supabase, Tailwind y shad
 4. Repetí lo mismo, **en este orden**, con:
    - `supabase/migrations/0002_rls.sql` (la seguridad: cada fila solo la ves vos)
    - `supabase/migrations/0003_seed.sql` (carga tus hábitos cuando se crea tu usuario)
+   - `supabase/migrations/0004_habit_time.sql` (hora sugerida para ordenar el día)
+
+**Regla general:** cada vez que aparezca un archivo nuevo en `supabase/migrations/`, corrélo una vez en el SQL Editor, siguiendo el número.
 
 Para comprobar que la seguridad quedó activa, corré esto en el SQL Editor. Tiene que devolver **0 filas**:
 
