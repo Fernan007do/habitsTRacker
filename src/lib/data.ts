@@ -11,6 +11,10 @@ import type { Profile } from "./supabase/types";
  * dentro del mismo request (layout + página).
  */
 export const getSession = cache(async () => {
+  // Supabase lee la hora actual para validar la sesión (vencimiento del token).
+  // Con Cache Components eso tiene que ir después de io(): todo lo que sigue
+  // se calcula en cada request, nunca en el prerender.
+  await io();
   const supabase = await createClient();
   const { data } = await supabase.auth.getClaims();
   const userId = data?.claims?.sub;
