@@ -1,0 +1,148 @@
+import { describe, expect, it } from "vitest";
+import {
+  dayProgress,
+  formatValue,
+  isPausedOn,
+  isScheduledOn,
+  periodProgress,
+  quantityStatus,
+  roundValue,
+  todayState,
+  type HabitLite,
+  type LogLite,
+} from "./habits";
+
+const base: HabitLite = {
+  id: "h",
+  kind: "positive",
+  measure: "boolean",
+  unit: null,
+  target_value: 1,
+  target_period: "daily",
+  scheduled_weekdays: null,
+  minimum_value: null,
+  auto_source: null,
+};
+
+const guitarra: HabitLite = {
+  ...base,
+  id: "guitarra",
+  measure: "quantity",
+  unit: "min",
+  target_value: 20,
+  minimum_value: 5,
+};
+
+const predicacion: HabitLite = {
+  ...base,
+  id: "pred",
+  measure: "quantity",
+  unit: "h",
+  target_value: 13,
+  target_period: "weekly",
+};
+
+const entrenamiento: HabitLite = { ...base, id: "entreno", target_value: 4, target_period: "weekly" };
+
+describe("isScheduledOn", () => {
+  it("nulo o vacío = todos los días", () => {
+    expect(isScheduledOn({ scheduled_weekdays: null }, "2026-12-20")).toBe(true);
+    expect(isScheduledOn({ scheduled_weekdays: [] }, "2026-12-20")).toBe(true);
+  });
+  it("respeta los días elegidos", () => {
+    expect(isScheduledOn({ scheduled_weekdays: [1, 3, 5] }, "2026-12-21")).toBe(true); // lunes
+    expect(isScheduledOn({ scheduled_weekdays: [1, 3, 5] }, "2026-12-20")).toBe(false); // domingo
+  });
+});
+
+describe("isPausedOn", () => {
+  const pauses = [
+    { habit_id: null, start_date: "2027-03-01", end_date: "2027-03-07" },
+    { habit_id: "guitarra", start_date: "2026-12-24", end_date: "2026-12-25" },
+  ];
+  it("una pausa global aplica a todos, con bordes inclusivos", () => {
+    expect(isPausedOn("x", "2027-03-01", pauses)).toBe(true);
+    expect(isPausedOn("x", "2027-03-07", pauses)).toBe(true);
+    expect(isPausedOn("x", "2027-03-08", pauses)).toBe(false);
+  });
+  it("una pausa de un hábito no afecta a otros", () => {
+    expect(isPausedOn("guitarra", "2026-12-24", pauses)).toBe(true);
+    expect(isPausedOn("lectura", "2026-12-24", pauses)).toBe(false);
+  });
+});
+
+describe("quantityStatus", () => {
+  it("meta diaria con versión mínima", () => {
+    expect(quantityStatus(guitarra, 0)).toBeNull();
+    expect(quantityStatus(guitarra, 3)).toBe("missed");
+    expect(quantityStatus(guitarra, 5)).toBe("minimum");
+    expect(quantityStatus(guitarra, 20)).toBe("done");
+    expect(quantityStatus(guitarra, 45)).toBe("done");
+  });
+  it("meta semanal: cualquier valor cuenta como hecho ese día", () => {
+    expect(quantityStatus(predicacion, 0.25)).toBe("done");
+    expect(quantityStatus(predicacion, 0)).toBeNull();
+  });
+});
+
+describe("formatValue y roundValue", () => {
+  it("suma de cuartos de hora sin errores de coma flotante", () => {
+    expect(roundValue(0.1 + 0.2)).toBe(0.3);
+    expect(formatValue(0.25 + 0.5 + 1, "h")).toBe("1 h 45 min");
+    expect(formatValue(2, "h")).toBe("2 h");
+    expect(formatValue(0.5, "h")).toBe("30 min");
+    expect(formatValue(25, "min")).toBe("25 min");
+    expect(formatValue(3, "veces")).toBe("3 veces");
+  });
+});
+
+describe("periodProgress", () => {
+  const logs: LogLite[] = [
+    { habit_id: "pred", date: "2026-12-13", status: "done", value: 5 }, // semana anterior
+    { habit_id: "pred", date: "2026-12-14", status: "done", value: 2.5 },
+    { habit_id: "pred", date: "2026-12-16", status: "done", value: 1.25 },
+    { habit_id: "entreno", date: "2026-12-14", status: "done", value: null },
+    { habit_id: "entreno", date: "2026-12-15", status: "minimum", value: null },
+    { habit_id: "entreno", date: "2026-12-17", status: "missed", value: null },
+  ];
+  it("suma horas solo de la semana actual (lunes a hoy)", () => {
+    expect(periodProgress(predicacion, logs, "2026-12-20")).toEqual({ current: 3.75, target: 13 });
+  });
+  it("cuenta días cumplidos (la versión mínima cuenta)", () => {
+    expect(periodProgress(entrenamiento, logs, "2026-12-20")).toEqual({ current: 2, target: 4 });
+  });
+  it("el lunes arranca de cero", () => {
+    expect(periodProgress(entrenamiento, logs, "2026-12-21").current).toBe(0);
+  });
+});
+
+describe("todayState y dayProgress", () => {
+  const today = "2026-12-20";
+  it("los diarios cuentan siempre; los semanales solo si se hicieron hoy", () => {
+    const states = [
+      todayState(base, { habit_id: "h", date: today, status: "done", value: null }, today, []),
+      todayState(guitarra, undefined, today, []),
+      todayState(entrenamiento, undefined, today, []),
+      todayState(predicacion, { habit_id: "pred", date: today, status: "done", value: 1 }, today, []),
+    ];
+    expect(dayProgress(states)).toEqual({ done: 2, total: 3 });
+  });
+
+  it("negativos, automáticos, pausados y no programados no cuentan", () => {
+    const states = [
+      todayState({ ...base, id: "neg", kind: "negative" }, undefined, today, []),
+      todayState({ ...base, id: "auto", auto_source: "screen_time" }, undefined, today, []),
+      todayState({ ...base, id: "p" }, undefined, today, [
+        { habit_id: "p", start_date: today, end_date: today },
+      ]),
+      todayState({ ...base, id: "lun", scheduled_weekdays: [1] }, undefined, today, []),
+    ];
+    expect(dayProgress(states)).toEqual({ done: 0, total: 0 });
+  });
+
+  it("la versión mínima cuenta como cumplido; missed no", () => {
+    const a = todayState(guitarra, { habit_id: "guitarra", date: today, status: "minimum", value: 5 }, today, []);
+    const b = todayState({ ...guitarra, id: "g2" }, { habit_id: "g2", date: today, status: "missed", value: 2 }, today, []);
+    expect(dayProgress([a, b])).toEqual({ done: 1, total: 2 });
+  });
+});
