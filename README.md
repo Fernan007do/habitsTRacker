@@ -134,6 +134,7 @@ src/components/        Componentes visuales (ui/ = shadcn)
 src/lib/dates.ts       Fechas en tu zona horaria (nunca UTC) + tests
 src/lib/habits.ts      Lógica de la pantalla Hoy (puras, con tests)
 src/lib/habit-form.ts  Validación del formulario de hábitos + tests
+src/lib/stats/         Rachas, mes contra mes, mapa de calor, XP y niveles (puras, con tests)
 src/lib/supabase/      Clientes de Supabase y tipos de la base
 ```
 
@@ -141,4 +142,6 @@ src/lib/supabase/      Clientes de Supabase y tipos de la base
 
 - **Fechas**: el "hoy" se calcula con la zona horaria de tu perfil (Ajustes → Zona horaria). Las fechas se guardan como `date`, sin hora, así nunca se corren por UTC.
 - **Respuesta instantánea**: al tildar un hábito, la pantalla cambia en el momento y el guardado va en segundo plano. Si falla, vuelve atrás y te avisa.
+- **Rachas**: los días en pausa (Ajustes → Pausas), los días que no tocan y el día de hoy sin terminar no cortan una racha. Las metas semanales cuentan semanas seguidas cumplidas. Los hábitos a evitar cuentan días limpio.
+- **Mes contra mes**: los dos meses se comparan hasta el mismo día (si el mes pasado es más corto, hasta su último día).
 - **Seguridad**: todas las tablas tienen RLS con `user_id = auth.uid()`. Los usuarios anónimos no tienen ningún permiso.

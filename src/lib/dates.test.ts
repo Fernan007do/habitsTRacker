@@ -66,3 +66,20 @@ describe("aritmética de fechas", () => {
     expect(formatLongDate("2026-12-20")).toBe("domingo, 20 de diciembre");
   });
 });
+
+describe("meses", () => {
+  it("endOfMonth y daysInMonth, con bisiestos", async () => {
+    const { endOfMonth, daysInMonth, startOfPrevMonth, eachDay } = await import("./dates");
+    expect(endOfMonth("2026-12-20")).toBe("2026-12-31");
+    expect(daysInMonth("2027-02-10")).toBe(28);
+    expect(daysInMonth("2028-02-10")).toBe(29);
+    expect(startOfPrevMonth("2027-01-15")).toBe("2026-12-01");
+    expect(startOfPrevMonth("2027-03-31")).toBe("2027-02-01");
+    expect(eachDay("2026-12-30", "2027-01-02")).toEqual([
+      "2026-12-30",
+      "2026-12-31",
+      "2027-01-01",
+      "2027-01-02",
+    ]);
+  });
+});

@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTheme } from "next-themes";
-import { ChevronRight, Globe, ListChecks, LogOut, Moon } from "lucide-react";
+import { CalendarOff, ChevronRight, Globe, ListChecks, LogOut, Moon } from "lucide-react";
 import { toast } from "sonner";
 import { NativeSelect } from "@/components/native-select";
 import { Switch } from "@/components/ui/switch";
@@ -67,6 +67,13 @@ export function SettingsPanel({ profile }: { profile: Profile }) {
           <Row>
             <ListChecks className="size-5 text-muted-foreground" />
             <span className="flex-1 font-medium">Hábitos</span>
+            <ChevronRight className="size-5 text-muted-foreground" />
+          </Row>
+        </Link>
+        <Link href="/ajustes/pausas" className="block transition-colors hover:bg-foreground/5">
+          <Row>
+            <CalendarOff className="size-5 text-muted-foreground" />
+            <span className="flex-1 font-medium">Pausas</span>
             <ChevronRight className="size-5 text-muted-foreground" />
           </Row>
         </Link>

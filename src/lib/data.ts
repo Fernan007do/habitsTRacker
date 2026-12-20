@@ -1,8 +1,9 @@
 import "server-only";
 import { cache } from "react";
+import { io } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "./supabase/server";
-import { DEFAULT_TIMEZONE } from "./dates";
+import { DEFAULT_TIMEZONE, todayInTz } from "./dates";
 import type { Profile } from "./supabase/types";
 
 /**
@@ -26,8 +27,18 @@ export const getSession = cache(async () => {
     display_name: null,
     theme: "dark",
     timezone: DEFAULT_TIMEZONE,
-    created_at: new Date().toISOString(),
+    created_at: "",
   };
 
   return { supabase, userId, profile: safeProfile };
 });
+
+/**
+ * "Hoy" en tu zona horaria, calculado en cada request.
+ * `io()` le avisa a Next que leemos la hora actual (con Cache Components
+ * no se puede leer `new Date()` sin esto).
+ */
+export async function getToday(timezone: string): Promise<string> {
+  await io();
+  return todayInTz(timezone);
+}

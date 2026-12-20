@@ -92,3 +92,37 @@ export function formatLongDate(date: ISODate): string {
 export const WEEKDAY_LABELS = ["D", "L", "M", "M", "J", "V", "S"] as const;
 /** Orden de la semana para mostrar: lunes primero. */
 export const WEEKDAY_ORDER = [1, 2, 3, 4, 5, 6, 0] as const;
+
+export function endOfMonth(date: ISODate): ISODate {
+  const [y, m] = date.split("-").map(Number);
+  const d = new Date(Date.UTC(y, m, 0)); // día 0 del mes siguiente = último de este
+  return fromUTC(d);
+}
+
+export function daysInMonth(date: ISODate): number {
+  return Number(endOfMonth(date).slice(8, 10));
+}
+
+/** Primer día del mes anterior. */
+export function startOfPrevMonth(date: ISODate): ISODate {
+  return startOfMonth(addDays(startOfMonth(date), -1));
+}
+
+/** Todas las fechas de `from` a `to`, inclusive. */
+export function eachDay(from: ISODate, to: ISODate): ISODate[] {
+  const out: ISODate[] = [];
+  for (let d = from; d <= to; d = addDays(d, 1)) out.push(d);
+  return out;
+}
+
+/** "dic", "ene" */
+export function shortMonthLabel(date: ISODate): string {
+  return new Intl.DateTimeFormat("es-AR", { month: "short", timeZone: "UTC" })
+    .format(toUTC(date))
+    .replace(".", "");
+}
+
+/** "20/12" */
+export function shortDayLabel(date: ISODate): string {
+  return `${date.slice(8, 10)}/${date.slice(5, 7)}`;
+}

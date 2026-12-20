@@ -17,7 +17,8 @@ import {
   type PauseLite,
   type TodayState,
 } from "@/lib/habits";
-import type { Category, Habit } from "@/lib/supabase/types";
+import type { Category, DailyCheckin, Habit } from "@/lib/supabase/types";
+import { CheckinCard } from "./checkin-card";
 import { BooleanHabitRow, NegativeHabitRow, QuantityHabitRow } from "./habit-rows";
 import { useTodayLogs } from "./use-today-logs";
 
@@ -27,9 +28,10 @@ type Props = {
   categories: Category[];
   logs: LogLite[];
   pauses: PauseLite[];
+  checkin: Pick<DailyCheckin, "energy" | "mood" | "sleep_hours" | "note"> | null;
 };
 
-export function TodayBoard({ today, habits, categories, logs, pauses }: Props) {
+export function TodayBoard({ today, habits, categories, logs, pauses, checkin }: Props) {
   const { logs: todayLogs, setLog } = useTodayLogs(today, logs);
 
   const allLogs = useMemo(
@@ -173,6 +175,8 @@ export function TodayBoard({ today, habits, categories, logs, pauses }: Props) {
             </ul>
           </section>
         )}
+
+        <CheckinCard today={today} initial={checkin} />
       </div>
     </>
   );

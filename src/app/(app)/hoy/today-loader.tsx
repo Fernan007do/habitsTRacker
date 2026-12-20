@@ -1,14 +1,14 @@
-import { getSession } from "@/lib/data";
-import { startOfMonth, startOfWeek, todayInTz } from "@/lib/dates";
+import { getSession, getToday } from "@/lib/data";
+import { startOfMonth, startOfWeek } from "@/lib/dates";
 import { TodayBoard } from "./today-board";
 
 /** Trae todo lo que necesita la pantalla Hoy en paralelo. */
 export async function TodayLoader() {
   const { supabase, profile } = await getSession();
-  const today = todayInTz(profile.timezone);
+  const today = await getToday(profile.timezone);
   const from = [startOfWeek(today), startOfMonth(today)].sort()[0];
 
-  const [habitsRes, categoriesRes, logsRes, pausesRes] = await Promise.all([
+  const [habitsRes, categoriesRes, logsRes, pausesRes, checkinRes] = await Promise.all([
     supabase
       .from("habits")
       .select("*")
@@ -26,9 +26,15 @@ export async function TodayLoader() {
       .select("habit_id, start_date, end_date")
       .lte("start_date", today)
       .gte("end_date", today),
+    supabase
+      .from("daily_checkins")
+      .select("energy, mood, sleep_hours, note")
+      .eq("date", today)
+      .maybeSingle(),
   ]);
 
-  const error = habitsRes.error ?? categoriesRes.error ?? logsRes.error ?? pausesRes.error;
+  const error =
+    habitsRes.error ?? categoriesRes.error ?? logsRes.error ?? pausesRes.error ?? checkinRes.error;
   if (error) {
     throw new Error(`No se pudieron cargar tus hábitos: ${error.message}`);
   }
@@ -40,6 +46,7 @@ export async function TodayLoader() {
       categories={categoriesRes.data ?? []}
       logs={logsRes.data ?? []}
       pauses={pausesRes.data ?? []}
+      checkin={checkinRes.data}
     />
   );
 }
