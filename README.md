@@ -26,6 +26,7 @@ App web personal para seguir mis hábitos. Next.js 16, Supabase, Tailwind y shad
    - `supabase/migrations/0002_rls.sql` (la seguridad: cada fila solo la ves vos)
    - `supabase/migrations/0003_seed.sql` (carga tus hábitos cuando se crea tu usuario)
    - `supabase/migrations/0004_habit_time.sql` (hora sugerida para ordenar el día)
+   - `supabase/migrations/0005_calendar_push.sql` (Google Calendar y recordatorio)
 
 **Regla general:** cada vez que aparezca un archivo nuevo en `supabase/migrations/`, corrélo una vez en el SQL Editor, siguiendo el número.
 
@@ -114,7 +115,8 @@ Para probarla desde el celular en la misma red wifi, usá la dirección **Networ
 
 1. Subí el proyecto a un repositorio **privado** de GitHub. `.env.local` no se sube, porque está en `.gitignore`.
 2. En vercel.com: **Add New → Project** y elegí el repositorio.
-3. Antes de tocar *Deploy*, abrí **Environment Variables** y cargá las mismas dos variables de tu `.env.local`.
+3. Antes de tocar *Deploy*, abrí **Environment Variables** y cargá las variables de tu `.env.local`:
+   `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`, `CRON_SECRET`, `GOOGLE_CALENDAR_ICS_URL` y, si querés el recordatorio, `NEXT_PUBLIC_VAPID_PUBLIC_KEY` y `VAPID_PRIVATE_KEY` (pasos 5 y 6).
 4. Tocá **Deploy**.
 5. Las funciones del servidor corren en `iad1` (Washington), al lado de tu base en us-east-1. Ya está configurado en `vercel.json`, no tenés que tocar nada.
 6. En Supabase → **Authentication → URL Configuration**, poné en **Site URL** la dirección que te dio Vercel (por ejemplo `https://habitos-tuusuario.vercel.app`).
@@ -123,7 +125,45 @@ Cada vez que subas cambios a GitHub, Vercel vuelve a publicar solo.
 
 ---
 
-## 5. Cómo está organizado
+## 5. Google Calendar
+
+La app lee tu calendario con una **dirección secreta iCal** (sin darle acceso a tu cuenta de Google). Los eventos de hoy cuyo título contiene alguna palabra clave de un hábito (Ajustes → Hábitos → editar → *Palabras clave en Google Calendar*) aparecen en Hoy como **Planificado**, con la hora del evento. **Planificado no es hecho**: lo tildás vos. Si no lo tildás, queda pendiente.
+
+1. En Google Calendar (en la compu): **Configuración** → en la izquierda, tu calendario → **Integrar el calendario** → copiá **Dirección secreta en formato iCal**.
+2. Pegala en `.env.local` como `GOOGLE_CALENDAR_ICS_URL=...` y en Vercel → Settings → Environment Variables. Es una contraseña: no la compartas ni la subas a GitHub. Si se filtra, en esa misma pantalla tocá **Restablecer** y actualizá la variable.
+3. En `.env.local` y en Vercel agregá también:
+   - `SUPABASE_SECRET_KEY`: Supabase → Project Settings → API Keys → **Secret key** (`sb_secret_…`).
+   - `CRON_SECRET`: una cadena larga al azar. Podés generarla con `openssl rand -hex 32`.
+4. Corré la migración `0005_calendar_push.sql` (paso 2.1).
+
+**Cuándo sincroniza:**
+- Todos los días a las **07:00 UTC** (04:00 en Argentina y en Paraguay), con un cron de Vercel. En el plan gratis el horario puede correrse dentro de esa hora, así que igual queda listo antes de las 5.
+- Si abrís la app y la de hoy todavía no anduvo (no corrió o falló), la hace en ese momento, una sola vez. Si ya anduvo, no vuelve a sincronizar.
+- Con el botón **Sincronizar** de Ajustes, cuando cambies el calendario.
+
+La hora de la última sincronización aparece en Ajustes y al pie de la pantalla Hoy. Si algo falla, ahí mismo dice qué pasó.
+
+## 6. Recordatorio de las 21:00 (opcional)
+
+Una notificación a las 21:00 **solo si te falta algo de hoy** (hábitos o el check-in). Llega a cada dispositivo donde lo actives.
+
+1. En la carpeta del proyecto corré `npx web-push generate-vapid-keys`.
+2. Copiá la *Public Key* en `NEXT_PUBLIC_VAPID_PUBLIC_KEY` y la *Private Key* en `VAPID_PRIVATE_KEY`, en `.env.local` y en Vercel. La pública puede ir al navegador (así funciona); la privada, nunca.
+3. Volvé a publicar en Vercel (Deployments → Redeploy) para que tome las claves.
+4. En el celular: Ajustes → **Recordatorio a las 21:00** → activalo y aceptá el permiso. Con «Mandarme una de prueba» comprobás que llegue.
+
+En iPhone las notificaciones solo funcionan con la app **instalada** (paso 7) y abierta desde el ícono. El cron corre a las 00:00 UTC, que son las 21:00 en Argentina y Paraguay; en el plan gratis de Vercel puede llegar unos minutos después.
+
+## 7. Instalarla en el celular
+
+- **iPhone (Safari):** abrí la app → botón **Compartir** → **Agregar a inicio**.
+- **Android (Chrome):** menú ⋮ → **Instalar app**.
+
+Se abre a pantalla completa, con su ícono y fondo oscuro, como una app más. Ajustes muestra estas mismas instrucciones mientras no la tengas instalada.
+
+---
+
+## 8. Cómo está organizado
 
 ```
 supabase/migrations/   SQL: tablas, seguridad (RLS) y seed
@@ -137,6 +177,9 @@ src/lib/habit-form.ts  Validación del formulario de hábitos + tests
 src/lib/stats/         Rachas, mes contra mes, mapa de calor, XP, niveles, logros, insights y puntos flacos (puras, con tests)
 src/lib/projects.ts    Ritmo de proyectos: cuánto falta y cuánto hacer por día + tests
 src/lib/screen-time.ts Tiempo de pantalla: límites, promedios y comparaciones + tests
+src/lib/calendar.ts    Lectura del calendario y cruce con hábitos + tests
+src/lib/reminder.ts    Qué te falta de hoy para el recordatorio + tests
+src/app/api/cron/      Cron jobs de Vercel (calendario 04:00, recordatorio 21:00)
 src/lib/supabase/      Clientes de Supabase y tipos de la base
 ```
 
@@ -152,4 +195,5 @@ src/lib/supabase/      Clientes de Supabase y tipos de la base
 - **XP y niveles**: 10 XP por hábito cumplido (5 si hiciste la versión mínima), ×1,5 con racha de 7 o más, ×2 con 30 o más, y +100 por cada semana cerrada al 100 %.
 - **Logros**: se calculan de tus datos y se guardan al desbloquearse (quedan aunque después borres un registro). Al tildar algo, la app chequea a los segundos y festeja lo nuevo. Están en Dashboard → Logros. Los que dependen de un hábito que borraste no aparecen.
 - **Insights**: frases calculadas con tus últimas 8 semanas (sin contar hoy). Solo aparecen si hay al menos 4 días para comparar en cada grupo y la diferencia es clara.
+- **Calendario**: los planificados se guardan aparte (`calendar_plans`), nunca como registros. Un hábito planificado cuenta como obligatorio ese día, igual en Hoy que en el dashboard. Solo los cron jobs usan la secret key de Supabase; todo lo demás pasa por tu sesión y RLS.
 - **Seguridad**: todas las tablas tienen RLS con `user_id = auth.uid()`. Los usuarios anónimos no tienen ningún permiso.

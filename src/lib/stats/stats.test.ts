@@ -362,3 +362,12 @@ describe("XP y niveles", () => {
     expect(levelFor(1_000_000)).toMatchObject({ name: "Leyenda", nextMin: null, progress: 1 });
   });
 });
+
+describe("planificados en el puntaje del día", () => {
+  it("un semanal planificado y sin hacer baja el día; la racha semanal no se corta por eso", () => {
+    const plannedWeekly = weekly({ start: "2026-12-01", plannedDates: new Set(["2026-12-16"]) });
+    const index = indexLogs([]);
+    expect(dayScore([plannedWeekly], index, noPauses, "2026-12-16", "2026-12-20")).toEqual({ done: 0, total: 1 });
+    expect(dayScore([plannedWeekly], index, noPauses, "2026-12-17", "2026-12-20")).toEqual({ done: 0, total: 0 });
+  });
+});

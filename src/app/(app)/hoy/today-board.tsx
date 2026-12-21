@@ -17,7 +17,7 @@ import {
   type PauseLite,
   type TodayState,
 } from "@/lib/habits";
-import type { Category, DailyCheckin, Habit } from "@/lib/supabase/types";
+import type { CalendarPlan, Category, DailyCheckin, Habit } from "@/lib/supabase/types";
 import { CheckinCard } from "./checkin-card";
 import { ScreenTimeCard } from "./screen-time-card";
 import { SlipNoteDialog } from "./slip-note-dialog";
@@ -37,11 +37,13 @@ type Props = {
   screenEntries: Entry[];
   screenHabitId: string | null;
   recentTriggers: string[];
+  plans: Pick<CalendarPlan, "habit_id" | "event_title" | "start_time">[];
+  syncNote: React.ReactNode;
 };
 
 export function TodayBoard({
   today,
-  habits,
+  habits: rawHabits,
   categories,
   logs,
   pauses,
@@ -51,7 +53,20 @@ export function TodayBoard({
   screenEntries,
   screenHabitId,
   recentTriggers,
+  plans,
+  syncNote,
 }: Props) {
+  // Lo que el calendario planificó para hoy pasa a obligatorio, con la hora del evento.
+  const planByHabit = useMemo(() => new Map(plans.map((p) => [p.habit_id, p])), [plans]);
+  const habits = useMemo(
+    () =>
+      rawHabits.map((h) => {
+        const plan = planByHabit.get(h.id);
+        if (!plan || h.kind !== "positive") return h;
+        return { ...h, plannedDates: new Set([today]), time_of_day: plan.start_time ?? h.time_of_day };
+      }),
+    [rawHabits, planByHabit, today],
+  );
   const { logs: todayLogs, setLog } = useTodayLogs(today, logs);
   const [slipHabit, setSlipHabit] = useState<Habit | null>(null);
 
@@ -108,6 +123,7 @@ export function TodayBoard({
           color={category?.color ?? "#888"}
           categoryName={category?.name ?? ""}
           time={formatTime(habit.time_of_day)}
+          planned={planByHabit.get(habit.id)?.event_title}
           state={states.get(habit.id)!}
           period={period}
           onChange={(change) => setLog(habit.id, change)}
@@ -208,6 +224,8 @@ export function TodayBoard({
         />
 
         <CheckinCard today={today} initial={checkin} />
+
+        {syncNote}
 
         <SlipNoteDialog
           key={slipHabit?.id ?? "none"}

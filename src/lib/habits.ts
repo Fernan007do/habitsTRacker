@@ -17,7 +17,10 @@ export type HabitLite = Pick<
   | "minimum_value"
   | "auto_source"
   | "time_of_day"
->;
+> & {
+  /** Días en que el calendario lo planificó (fase 5). Planificado = obligatorio ese día, no hecho. */
+  plannedDates?: ReadonlySet<ISODate>;
+};
 export type LogLite = Pick<HabitLog, "habit_id" | "date" | "status" | "value">;
 export type PauseLite = Pick<Pause, "habit_id" | "start_date" | "end_date">;
 
@@ -125,11 +128,17 @@ export function periodProgress(
   return { current, target: habit.target_value ?? 1 };
 }
 
+/** El calendario lo planificó para ese día (los hábitos a evitar nunca se planifican). */
+export function isPlannedOn(habit: Pick<HabitLite, "kind" | "plannedDates">, date: ISODate): boolean {
+  return habit.kind === "positive" && (habit.plannedDates?.has(date) ?? false);
+}
+
 /**
- * "Obligatorio hoy": diario, o con días fijos que incluyen hoy.
- * Los semanales/mensuales sin días fijos son flexibles: se hacen cuando se puede.
+ * "Obligatorio hoy": diario, con días fijos que incluyen hoy, o planificado
+ * en el calendario. Los semanales/mensuales sin días fijos son flexibles.
  */
 export function isDueOn(habit: HabitLite, date: ISODate): boolean {
+  if (isPlannedOn(habit, date)) return true;
   if (!isScheduledOn(habit, date)) return false;
   return habit.target_period === "daily" || (habit.scheduled_weekdays?.length ?? 0) > 0;
 }
@@ -171,7 +180,7 @@ export function todayState(
   today: ISODate,
   pauses: PauseLite[],
 ): TodayState {
-  const scheduled = isScheduledOn(habit, today);
+  const scheduled = isScheduledOn(habit, today) || isPlannedOn(habit, today);
   const due = isDueOn(habit, today);
   const paused = isPausedOn(habit.id, today, pauses);
   const status = todayLog?.status ?? null;

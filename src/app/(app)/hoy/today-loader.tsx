@@ -1,3 +1,5 @@
+import { SyncNote } from "@/components/sync-note";
+import { getSyncStatus } from "@/lib/calendar-status";
 import { getSession, getToday } from "@/lib/data";
 import { addDays, startOfMonth, startOfWeek } from "@/lib/dates";
 import { needsAttention, projectPace } from "@/lib/projects";
@@ -9,6 +11,12 @@ export async function TodayLoader() {
   const { supabase, profile } = await getSession();
   const today = await getToday(profile.timezone);
   const from = [startOfWeek(today), startOfMonth(today)].sort()[0];
+
+  // Calendario: si falta la migración 0005, sigue sin planificados.
+  const calendarPromise = Promise.all([
+    supabase.from("calendar_plans").select("habit_id, event_title, start_time").eq("date", today),
+    getSyncStatus(supabase, profile.timezone, today),
+  ]);
 
   const [habitsRes, categoriesRes, logsRes, pausesRes, checkinRes, platformsRes, screenRes, projectsRes, progressRes, slipsRes] =
     await Promise.all([
@@ -80,8 +88,12 @@ export async function TodayLoader() {
   const habits = habitsRes.data ?? [];
   const recentTriggers = [...new Set((slipsRes.data ?? []).map((s) => s.trigger!.trim()).filter(Boolean))];
 
+  const [plansRes, syncStatus] = await calendarPromise;
+
   return (
     <TodayBoard
+      plans={plansRes.error ? [] : plansRes.data}
+      syncNote={<SyncNote status={syncStatus} linkToSettings />}
       banner={<ProjectsBanner projects={attention} />}
       platforms={platformsRes.data ?? []}
       screenEntries={screenRes.data ?? []}

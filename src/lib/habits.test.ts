@@ -5,6 +5,7 @@ import {
   isDueOn,
   formatValue,
   isPausedOn,
+  isPlannedOn,
   isScheduledOn,
   periodProgress,
   quantityStatus,
@@ -177,5 +178,44 @@ describe("isDueOn y orden cronológico", () => {
       "sin-hora-1",
       "sin-hora-2",
     ]);
+  });
+});
+
+describe("planificados por el calendario", () => {
+  const weeklyFlex = {
+    id: "entreno",
+    kind: "positive" as const,
+    measure: "boolean" as const,
+    unit: null,
+    target_value: 4,
+    target_period: "weekly" as const,
+    scheduled_weekdays: null,
+    minimum_value: null,
+    auto_source: null,
+    time_of_day: null,
+  };
+
+  it("un flexible planificado hoy pasa a obligatorio y cuenta en el día", () => {
+    const planned = { ...weeklyFlex, plannedDates: new Set(["2026-12-20"]) };
+    expect(isDueOn(weeklyFlex, "2026-12-20")).toBe(false);
+    expect(isDueOn(planned, "2026-12-20")).toBe(true);
+    expect(isDueOn(planned, "2026-12-21")).toBe(false);
+    expect(todayState(planned, undefined, "2026-12-20", [])).toMatchObject({ due: true, countsToday: true, doneToday: false });
+  });
+
+  it("planificado en un día fuera de sus días fijos igual cuenta", () => {
+    const sundayOnly = { ...weeklyFlex, scheduled_weekdays: [1], plannedDates: new Set(["2026-12-20"]) };
+    expect(todayState(sundayOnly, undefined, "2026-12-20", [])).toMatchObject({ scheduled: true, due: true });
+  });
+
+  it("los hábitos a evitar nunca quedan planificados", () => {
+    const neg = { ...weeklyFlex, kind: "negative" as const, target_period: "daily" as const, plannedDates: new Set(["2026-12-20"]) };
+    expect(isPlannedOn(neg, "2026-12-20")).toBe(false);
+  });
+
+  it("en pausa no cuenta aunque esté planificado", () => {
+    const planned = { ...weeklyFlex, plannedDates: new Set(["2026-12-20"]) };
+    const pause = [{ habit_id: null, start_date: "2026-12-18", end_date: "2026-12-22" }];
+    expect(todayState(planned, undefined, "2026-12-20", pause).countsToday).toBe(false);
   });
 });

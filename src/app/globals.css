@@ -180,3 +180,7 @@
 @media (prefers-reduced-motion: reduce) {
   .animate-badge-pop, .animate-rays, .animate-rise-in { animation: none; }
 }
+
+/* Con la barra de estado translúcida del iPhone, el contenido no queda debajo del notch. */
+.pt-safe-top { padding-top: calc(1.5rem + env(safe-area-inset-top)); }
+@media (min-width: 768px) { .pt-safe-top { padding-top: 2.5rem; } }

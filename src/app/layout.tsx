@@ -10,6 +10,9 @@ const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"]
 export const metadata: Metadata = {
   title: { default: "Hábitos", template: "%s · Hábitos" },
   description: "Mi seguimiento de hábitos",
+  applicationName: "Hábitos",
+  // iPhone: pantalla completa al abrirla desde el ícono, con la barra de estado oscura.
+  appleWebApp: { capable: true, title: "Hábitos", statusBarStyle: "black-translucent" },
 };
 
 export const viewport: Viewport = {
@@ -17,7 +20,7 @@ export const viewport: Viewport = {
   initialScale: 1,
   viewportFit: "cover",
   themeColor: [
-    { media: "(prefers-color-scheme: dark)", color: "#000000" },
+    { media: "(prefers-color-scheme: dark)", color: "#030303" },
     { media: "(prefers-color-scheme: light)", color: "#ffffff" },
   ],
 };

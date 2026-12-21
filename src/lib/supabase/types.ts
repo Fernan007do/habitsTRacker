@@ -158,6 +158,40 @@ export type AchievementUnlocked = {
   unlocked_at: string;
 };
 
+export type CalendarPlan = {
+  id: string;
+  user_id: string;
+  habit_id: string;
+  date: string;
+  event_title: string;
+  /** "HH:MM:SS"; null = todo el día. */
+  start_time: string | null;
+  created_at: string;
+};
+
+export type SyncTrigger = "cron" | "open" | "manual";
+
+export type CalendarSync = {
+  id: number;
+  user_id: string;
+  date: string;
+  ran_at: string;
+  trigger: SyncTrigger;
+  ok: boolean;
+  events: number;
+  matched: number;
+  error: string | null;
+};
+
+export type PushSubscriptionRow = {
+  id: string;
+  user_id: string;
+  endpoint: string;
+  p256dh: string;
+  auth: string;
+  created_at: string;
+};
+
 type Common = "id" | "user_id" | "created_at";
 
 export type Database = {
@@ -211,6 +245,9 @@ export type Database = {
       >;
       pauses: Table<Pause, Common | "habit_id" | "reason">;
       achievements_unlocked: Table<AchievementUnlocked, "user_id" | "unlocked_at">;
+      calendar_plans: Table<CalendarPlan, Common | "start_time">;
+      calendar_syncs: Table<CalendarSync, "id" | "user_id" | "ran_at" | "events" | "matched" | "error">;
+      push_subscriptions: Table<PushSubscriptionRow, Common>;
     };
     Views: { [_ in never]: never };
     Functions: { [_ in never]: never };

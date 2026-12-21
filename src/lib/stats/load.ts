@@ -38,12 +38,39 @@ export async function loadStatsContext(): Promise<StatsContext> {
     }
   };
 
-  const [habitsRes, categoriesRes, pausesRes, logs] = await Promise.all([
+  // Planificados por el calendario. Si todavía no corriste la migración 0005,
+  // la tabla no existe: se sigue sin planificados en lugar de romper todo.
+  const fetchPlans = async () => {
+    const all: { habit_id: string; date: string }[] = [];
+    for (let from = 0; ; from += PAGE) {
+      const { data, error } = await supabase
+        .from("calendar_plans")
+        .select("habit_id, date")
+        .lte("date", today)
+        .order("date")
+        .order("habit_id")
+        .range(from, from + PAGE - 1);
+      if (error) {
+        console.warn(`Sin planificados del calendario: ${error.message}`);
+        return all;
+      }
+      all.push(...data);
+      if (data.length < PAGE) return all;
+    }
+  };
+
+  const [habitsRes, categoriesRes, pausesRes, logs, plans] = await Promise.all([
     supabase.from("habits").select("*").is("archived_at", null).eq("active", true).order("sort_order"),
     supabase.from("categories").select("*").order("sort_order"),
     supabase.from("pauses").select("*"),
     fetchLogs(),
+    fetchPlans(),
   ]);
+  const plannedByHabit = new Map<string, Set<string>>();
+  for (const p of plans) {
+    if (!plannedByHabit.has(p.habit_id)) plannedByHabit.set(p.habit_id, new Set());
+    plannedByHabit.get(p.habit_id)!.add(p.date);
+  }
   const error = habitsRes.error ?? categoriesRes.error ?? pausesRes.error;
   if (error) throw new Error(`No se pudieron cargar tus estadísticas: ${error.message}`);
 
@@ -54,7 +81,7 @@ export async function loadStatsContext(): Promise<StatsContext> {
   const habits = (habitsRes.data ?? []).map((h) => {
     const created = todayInTz(profile.timezone, new Date(h.created_at));
     const first = firstLog.get(h.id);
-    return { ...h, start: first && first < created ? first : created };
+    return { ...h, start: first && first < created ? first : created, plannedDates: plannedByHabit.get(h.id) };
   });
 
   return {

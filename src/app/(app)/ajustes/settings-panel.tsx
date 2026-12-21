@@ -4,7 +4,15 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTheme } from "next-themes";
-import { CalendarOff, ChevronRight, Globe, MonitorSmartphone, ListChecks, LogOut, Moon } from "lucide-react";
+import {
+  CalendarOff,
+  ChevronRight,
+  Globe,
+  MonitorSmartphone,
+  ListChecks,
+  LogOut,
+  Moon,
+} from "lucide-react";
 import { toast } from "sonner";
 import { NativeSelect } from "@/components/native-select";
 import { Switch } from "@/components/ui/switch";
@@ -13,17 +21,30 @@ import { createClient } from "@/lib/supabase/client";
 import type { Profile, Theme } from "@/lib/supabase/types";
 
 function Row({ children }: { children: React.ReactNode }) {
-  return <div className="flex min-h-16 items-center gap-3 px-4 py-3">{children}</div>;
+  return (
+    <div className="flex min-h-16 items-center gap-3 px-4 py-3">{children}</div>
+  );
 }
 
-export function SettingsPanel({ profile }: { profile: Profile }) {
+export function SettingsPanel({
+  profile,
+  children,
+}: {
+  profile: Profile;
+  children?: React.ReactNode;
+}) {
   const router = useRouter();
   const { resolvedTheme, setTheme } = useTheme();
   const [timezone, setTimezone] = useState(profile.timezone);
   const isDark = (resolvedTheme ?? profile.theme) === "dark";
 
-  async function saveProfile(patch: Partial<Pick<Profile, "theme" | "timezone">>) {
-    const { error } = await createClient().from("profiles").update(patch).eq("id", profile.id);
+  async function saveProfile(
+    patch: Partial<Pick<Profile, "theme" | "timezone">>,
+  ) {
+    const { error } = await createClient()
+      .from("profiles")
+      .update(patch)
+      .eq("id", profile.id);
     if (error) {
       toast.error("No se pudo guardar el ajuste.");
       return false;
@@ -63,21 +84,30 @@ export function SettingsPanel({ profile }: { profile: Profile }) {
   return (
     <div className="space-y-6">
       <section className="divide-y divide-border overflow-hidden rounded-2xl bg-card ring-1 ring-foreground/10">
-        <Link href="/ajustes/habitos" className="block transition-colors hover:bg-foreground/5">
+        <Link
+          href="/ajustes/habitos"
+          className="block transition-colors hover:bg-foreground/5"
+        >
           <Row>
             <ListChecks className="size-5 text-muted-foreground" />
             <span className="flex-1 font-medium">Hábitos</span>
             <ChevronRight className="size-5 text-muted-foreground" />
           </Row>
         </Link>
-        <Link href="/ajustes/plataformas" className="block transition-colors hover:bg-foreground/5">
+        <Link
+          href="/ajustes/plataformas"
+          className="block transition-colors hover:bg-foreground/5"
+        >
           <Row>
             <MonitorSmartphone className="size-5 text-muted-foreground" />
             <span className="flex-1 font-medium">Plataformas y límites</span>
             <ChevronRight className="size-5 text-muted-foreground" />
           </Row>
         </Link>
-        <Link href="/ajustes/pausas" className="block transition-colors hover:bg-foreground/5">
+        <Link
+          href="/ajustes/pausas"
+          className="block transition-colors hover:bg-foreground/5"
+        >
           <Row>
             <CalendarOff className="size-5 text-muted-foreground" />
             <span className="flex-1 font-medium">Pausas</span>
@@ -92,7 +122,11 @@ export function SettingsPanel({ profile }: { profile: Profile }) {
           <label htmlFor="theme" className="flex-1 font-medium">
             Tema oscuro
           </label>
-          <Switch id="theme" checked={isDark} onCheckedChange={(v) => void onThemeChange(v)} />
+          <Switch
+            id="theme"
+            checked={isDark}
+            onCheckedChange={(v) => void onThemeChange(v)}
+          />
         </Row>
         <Row>
           <Globe className="size-5 text-muted-foreground" />
@@ -116,6 +150,8 @@ export function SettingsPanel({ profile }: { profile: Profile }) {
           </NativeSelect>
         </Row>
       </section>
+
+      {children}
 
       <button
         type="button"

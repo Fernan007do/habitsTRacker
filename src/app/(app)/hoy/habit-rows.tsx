@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Check, Minus, ShieldAlert, ShieldCheck } from "lucide-react";
+import { CalendarCheck, Check, Minus, ShieldAlert, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 import { IconByName } from "@/components/icon-by-name";
 import { ProgressBar } from "@/components/progress-ring";
@@ -27,17 +27,39 @@ type RowProps = {
   categoryName: string;
   /** "07:30" o nulo */
   time: string | null;
+  /** Título del evento si el calendario lo planificó para hoy. */
+  planned?: string | null;
   state: TodayState;
   period: { current: number; target: number } | null;
   onChange: (change: LogChange) => void;
 };
 
-/** Etiqueta chica arriba del nombre: categoría y hora sugerida. */
-function RowTag({ categoryName, color, time }: { categoryName: string; color: string; time: string | null }) {
+/** Etiqueta chica arriba del nombre: categoría, hora y si viene del calendario. */
+function RowTag({
+  categoryName,
+  color,
+  time,
+  planned,
+}: {
+  categoryName: string;
+  color: string;
+  time: string | null;
+  planned?: string | null;
+}) {
   return (
-    <span className="block truncate text-[11px] font-semibold tracking-wide uppercase" style={{ color }}>
-      {categoryName}
-      {time && <span className="text-muted-foreground"> · {time}</span>}
+    <span className="flex items-center gap-1 truncate text-[11px] font-semibold tracking-wide uppercase" style={{ color }}>
+      <span className="truncate">{categoryName}</span>
+      {time && <span className="shrink-0 text-muted-foreground">· {time}</span>}
+      {planned && (
+        <span
+          className="ml-0.5 inline-flex shrink-0 items-center gap-0.5 rounded-full bg-sky-500/15 px-1.5 py-px text-[10px] text-sky-600 normal-case dark:text-sky-300"
+          title={`En tu calendario: ${planned}`}
+        >
+          <CalendarCheck className="size-3" aria-hidden />
+          Planificado
+          <span className="sr-only">en tu calendario: {planned}</span>
+        </span>
+      )}
     </span>
   );
 }
@@ -78,7 +100,7 @@ const rowClass =
 // ---------------------------------------------------------------------------
 // Sí/no
 // ---------------------------------------------------------------------------
-export function BooleanHabitRow({ habit, color, categoryName, time, state, period, onChange }: RowProps) {
+export function BooleanHabitRow({ habit, color, categoryName, time, planned, state, period, onChange }: RowProps) {
   const { pulseKey, pulse } = usePulse();
   const done = isCompleted(state.status);
 
@@ -112,7 +134,7 @@ export function BooleanHabitRow({ habit, color, categoryName, time, state, perio
       >
         <HabitIcon habit={habit} color={color} done={done} />
         <span className="min-w-0 flex-1">
-          <RowTag categoryName={categoryName} color={color} time={time} />
+          <RowTag categoryName={categoryName} color={color} time={time} planned={state.doneToday ? null : planned} />
           <span className={cn("block truncate font-medium", done && "text-muted-foreground")}>
             {habit.name}
           </span>
@@ -169,6 +191,7 @@ export function QuantityHabitRow({
   color,
   categoryName,
   time,
+  planned,
   state,
   period,
   onChange,
@@ -230,7 +253,7 @@ export function QuantityHabitRow({
         <HabitIcon habit={habit} color={color} done={done} />
         <span className="min-w-0 flex-1 space-y-1.5">
           <span className="block">
-            <RowTag categoryName={categoryName} color={color} time={time} />
+            <RowTag categoryName={categoryName} color={color} time={time} planned={state.doneToday ? null : planned} />
             <span className="block truncate font-medium">{habit.name}</span>
           </span>
           <span className="block text-xs text-muted-foreground tabular-nums">{subtitle}</span>
