@@ -160,3 +160,23 @@
 
 /* Evita el menú contextual al mantener presionado en el celular */
 .no-touch-callout { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+
+/* Festejo de logros: la medalla entra girando y los rayos giran detrás. */
+@keyframes badge-pop {
+  0% { transform: scale(0.2) rotate(-25deg); opacity: 0; }
+  60% { transform: scale(1.15) rotate(6deg); opacity: 1; }
+  100% { transform: scale(1) rotate(0); }
+}
+@keyframes rays-spin {
+  to { transform: rotate(360deg); }
+}
+@keyframes rise-in {
+  from { transform: translateY(8px); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+.animate-badge-pop { animation: badge-pop 0.7s cubic-bezier(0.2, 0.9, 0.3, 1.2) both; }
+.animate-rays { animation: rays-spin 12s linear infinite; }
+.animate-rise-in { animation: rise-in 0.5s ease-out 0.35s both; }
+@media (prefers-reduced-motion: reduce) {
+  .animate-badge-pop, .animate-rays, .animate-rise-in { animation: none; }
+}

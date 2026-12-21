@@ -1,5 +1,6 @@
 "use client";
 
+import { useAchievements } from "@/components/achievements/achievements-provider";
 import { useState } from "react";
 import { ChevronDown, ChevronUp, FolderKanban, Plus } from "lucide-react";
 import { toast } from "sonner";
@@ -27,6 +28,7 @@ export function ProjectsManager({
   const [progress, setProgress] = useState(initialProgress);
   const [editing, setEditing] = useState<Editing>(null);
   const [showClosed, setShowClosed] = useState(false);
+  const { requestCheck } = useAchievements();
 
   const doneOf = (id: string, list = progress) =>
     list.filter((r) => r.project_id === id).reduce((s, r) => s + Number(r.units_done), 0);
@@ -59,6 +61,7 @@ export function ProjectsManager({
     }
     const next = [data, ...progress];
     setProgress(next);
+    requestCheck();
 
     const pace = projectPace(p, doneOf(p.id, next), today);
     if (pace.health === "done" && p.total_units != null) {
@@ -122,6 +125,7 @@ export function ProjectsManager({
                 onEdit={() => setEditing({ mode: "edit", project: p })}
                 onComplete={async () => {
                   if (await patchProject(p, { status: "done", completed_at: new Date().toISOString() })) {
+                    requestCheck();
                     void celebrate(null, "#FBBF24", true);
                     toast.success(`¡${p.name} cumplido! 🎉`);
                   }

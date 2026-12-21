@@ -2,11 +2,16 @@ import Link from "next/link";
 import { ChevronRight, LayoutDashboard, ShieldAlert } from "lucide-react";
 import { EmptyState } from "@/components/page-header";
 import { getSession } from "@/lib/data";
-import { startOfPrevMonth } from "@/lib/dates";
+import { addDays, startOfPrevMonth } from "@/lib/dates";
+import { evaluateGamification } from "@/lib/stats/gamification";
+import { buildInsights, WINDOW_DAYS } from "@/lib/stats/insights";
+import { habitStreak } from "@/lib/stats/streaks";
 import { chartSeries, screenComparisons, totalLimit } from "@/lib/screen-time";
 import { buildDashboard, checkinsFrom } from "@/lib/stats/dashboard";
 import { loadStatsContext } from "@/lib/stats/load";
+import { AchievementsSummary } from "./achievements-summary";
 import { CheckinCharts } from "./checkin-charts";
+import { InsightsList } from "./insights-list";
 import { Heatmap } from "./heatmap";
 import { MonthComparisonList } from "./month-comparison";
 import { MonthlyChart } from "./monthly-chart";
@@ -19,19 +24,21 @@ import { WeekGoals } from "./week-goals";
 export async function DashboardLoader() {
   const ctx = await loadStatsContext();
   const { supabase } = await getSession();
-  const [checkinsRes, platformsRes, screenRes, slipsRes] = await Promise.all([
+  const insightsFrom = addDays(ctx.today, -WINDOW_DAYS);
+  const [checkinsRes, platformsRes, screenRes, slipsRes, gamification] = await Promise.all([
     supabase
       .from("daily_checkins")
       .select("date, energy, mood, sleep_hours")
-      .gte("date", checkinsFrom(ctx.today))
+      .gte("date", insightsFrom < checkinsFrom(ctx.today) ? insightsFrom : checkinsFrom(ctx.today))
       .lte("date", ctx.today),
     supabase.from("platforms").select("id, name, daily_limit_minutes, sort_order").order("sort_order"),
     supabase
       .from("screen_time")
       .select("date, platform_id, minutes")
-      .gte("date", startOfPrevMonth(ctx.today))
+      .gte("date", insightsFrom < startOfPrevMonth(ctx.today) ? insightsFrom : startOfPrevMonth(ctx.today))
       .lte("date", ctx.today),
     supabase.from("slip_notes").select("id", { count: "exact", head: true }),
+    evaluateGamification(ctx),
   ]);
   const error = checkinsRes.error ?? platformsRes.error ?? screenRes.error ?? slipsRes.error;
   if (error) throw new Error(`No se pudieron cargar tus datos: ${error.message}`);
@@ -39,6 +46,21 @@ export async function DashboardLoader() {
   const platforms = platformsRes.data ?? [];
   const screenEntries = screenRes.data ?? [];
   const screen = chartSeries(screenEntries, platforms, ctx.today);
+
+  const screenByDay = new Map<string, number>();
+  for (const e of screenEntries) screenByDay.set(e.date, (screenByDay.get(e.date) ?? 0) + e.minutes);
+  const insights = buildInsights({
+    today: ctx.today,
+    habits: ctx.habits,
+    index: ctx.index,
+    pauses: ctx.pauses,
+    streaks: new Map(ctx.habits.map((h) => [h.id, habitStreak(h, ctx.index, ctx.pauses, ctx.today)])),
+    sleep: new Map(
+      (checkins ?? []).filter((c) => c.sleep_hours !== null).map((c) => [c.date, Number(c.sleep_hours)]),
+    ),
+    screen: screenByDay,
+    screenLimit: totalLimit(platforms),
+  });
 
   if (ctx.habits.length === 0) {
     return (
@@ -66,6 +88,12 @@ export async function DashboardLoader() {
       )}
 
       <SummaryCards data={data} />
+
+      <AchievementsSummary achievements={gamification.achievements} />
+
+      <Section title="Lo que dicen tus datos" description="Calculado de tus últimas 8 semanas.">
+        <InsightsList insights={insights} />
+      </Section>
 
       <Section title="Metas de la semana">
         <WeekGoals goals={data.weekGoals} />

@@ -1,5 +1,6 @@
 "use client";
 
+import { useAchievements } from "@/components/achievements/achievements-provider";
 import { useCallback, useRef, useState } from "react";
 import { toast } from "sonner";
 import { createClient } from "@/lib/supabase/client";
@@ -20,6 +21,7 @@ export function useTodayLogs(today: string, initial: LogLite[]) {
     Object.fromEntries(initial.filter((l) => l.date === today).map((l) => [l.habit_id, l])),
   );
   const queues = useRef(new Map<string, Promise<void>>());
+  const { requestCheck } = useAchievements();
 
   const resync = useCallback(
     async (habitId: string) => {
@@ -66,6 +68,8 @@ export function useTodayLogs(today: string, initial: LogLite[]) {
         if (error) {
           toast.error("No se pudo guardar. Revisá la conexión.");
           await resync(habitId);
+        } else {
+          requestCheck();
         }
       };
 
@@ -73,7 +77,7 @@ export function useTodayLogs(today: string, initial: LogLite[]) {
       const current = previous.then(write, write);
       queues.current.set(habitId, current);
     },
-    [today, resync],
+    [today, resync, requestCheck],
   );
 
   return { logs, setLog };

@@ -1,5 +1,6 @@
 "use client";
 
+import { useAchievements } from "@/components/achievements/achievements-provider";
 import { useRef, useState } from "react";
 import { BatteryMedium, ChevronDown, Moon, Smile } from "lucide-react";
 import { toast } from "sonner";
@@ -63,6 +64,7 @@ export function CheckinCard({ today, initial }: { today: string; initial: Values
   const [sleepText, setSleepText] = useState(initial?.sleep_hours?.toString() ?? "");
   const noteTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const queue = useRef(Promise.resolve());
+  const { requestCheck } = useAchievements();
 
   const save = (next: Values) => {
     setValues(next);
@@ -71,6 +73,7 @@ export function CheckinCard({ today, initial }: { today: string; initial: Values
         .from("daily_checkins")
         .upsert({ date: today, ...next }, { onConflict: "user_id,date" });
       if (error) toast.error("No se pudo guardar el check-in.");
+      else requestCheck();
     });
   };
 

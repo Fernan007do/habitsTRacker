@@ -1,5 +1,6 @@
 "use client";
 
+import { useAchievements } from "@/components/achievements/achievements-provider";
 import { useState } from "react";
 import { ChevronDown, Loader2, MonitorSmartphone, ShieldAlert, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
@@ -27,6 +28,7 @@ export function ScreenTimeCard({
 }) {
   const yesterday = addDays(today, -1);
   const [entries, setEntries] = useState(initialEntries);
+  const { requestCheck } = useAchievements();
   const hasDay = (d: string) => entries.some((e) => e.date === d);
   const [day, setDay] = useState(hasDay(yesterday) ? today : yesterday);
   const [open, setOpen] = useState(!hasDay(yesterday));
@@ -90,6 +92,7 @@ export function ScreenTimeCard({
       if (logError) toast.error("Se guardaron los minutos, pero no el hábito de pantallas.");
     }
     setSaving(false);
+    requestCheck();
 
     const over = overLimit(merged.filter((x) => x.date === day), platforms);
     if (over.length) toast(`Te pasaste en ${over.map((p) => p.name).join(", ")}. Mañana se recupera.`);

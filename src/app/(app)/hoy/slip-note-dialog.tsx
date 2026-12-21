@@ -1,5 +1,6 @@
 "use client";
 
+import { useAchievements } from "@/components/achievements/achievements-provider";
 import { useState } from "react";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
@@ -62,6 +63,7 @@ export function SlipNoteDialog({
   onClose: () => void;
 }) {
   const [trigger, setTrigger] = useState("");
+  const { requestCheck } = useAchievements();
   const [situation, setSituation] = useState("");
   const [emotion, setEmotion] = useState("");
   const [intensity, setIntensity] = useState<number | null>(null);
@@ -105,6 +107,7 @@ export function SlipNoteDialog({
       return;
     }
     toast.success("Nota guardada. Bien por mirarlo de frente.");
+    requestCheck();
     onClose();
   }
 

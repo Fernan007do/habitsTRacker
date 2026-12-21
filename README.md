@@ -134,7 +134,7 @@ src/components/        Componentes visuales (ui/ = shadcn)
 src/lib/dates.ts       Fechas en tu zona horaria (nunca UTC) + tests
 src/lib/habits.ts      Lógica de la pantalla Hoy (puras, con tests)
 src/lib/habit-form.ts  Validación del formulario de hábitos + tests
-src/lib/stats/         Rachas, mes contra mes, mapa de calor, XP, niveles y puntos flacos (puras, con tests)
+src/lib/stats/         Rachas, mes contra mes, mapa de calor, XP, niveles, logros, insights y puntos flacos (puras, con tests)
 src/lib/projects.ts    Ritmo de proyectos: cuánto falta y cuánto hacer por día + tests
 src/lib/screen-time.ts Tiempo de pantalla: límites, promedios y comparaciones + tests
 src/lib/supabase/      Clientes de Supabase y tipos de la base
@@ -149,4 +149,7 @@ src/lib/supabase/      Clientes de Supabase y tipos de la base
 - **Tiempo de pantalla**: se carga en Hoy (por defecto el día de ayer, que ya está cerrado). Si alguna plataforma pasa su límite, el hábito «Pantallas bajo control» cuenta como falla ese día; si está todo dentro del límite, como día limpio. Los días sin datos no cortan la racha. Los límites se cambian en Ajustes → Plataformas.
 - **Recaídas**: al marcar que pasó un hábito a evitar, se abre una nota opcional (disparador, qué sentías, intensidad, plan). Dashboard → Mis puntos flacos muestra los patrones.
 - **Proyectos**: el ritmo necesario es lo que falta dividido por los días que quedan, contando hoy. Un proyecto está «atrasado» si llevás menos de lo que hubieras hecho yendo parejo desde el inicio. Al llegar al total se marca cumplido solo. Los que vencen en 7 días o están atrasados aparecen arriba en Hoy.
+- **XP y niveles**: 10 XP por hábito cumplido (5 si hiciste la versión mínima), ×1,5 con racha de 7 o más, ×2 con 30 o más, y +100 por cada semana cerrada al 100 %.
+- **Logros**: se calculan de tus datos y se guardan al desbloquearse (quedan aunque después borres un registro). Al tildar algo, la app chequea a los segundos y festeja lo nuevo. Están en Dashboard → Logros. Los que dependen de un hábito que borraste no aparecen.
+- **Insights**: frases calculadas con tus últimas 8 semanas (sin contar hoy). Solo aparecen si hay al menos 4 días para comparar en cada grupo y la diferencia es clara.
 - **Seguridad**: todas las tablas tienen RLS con `user_id = auth.uid()`. Los usuarios anónimos no tienen ningún permiso.
