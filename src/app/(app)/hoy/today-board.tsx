@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { CalendarClock, ListChecks, ShieldCheck, Sun } from "lucide-react";
 import { EmptyState, PageHeader } from "@/components/page-header";
@@ -19,6 +19,9 @@ import {
 } from "@/lib/habits";
 import type { Category, DailyCheckin, Habit } from "@/lib/supabase/types";
 import { CheckinCard } from "./checkin-card";
+import { ScreenTimeCard } from "./screen-time-card";
+import { SlipNoteDialog } from "./slip-note-dialog";
+import type { Entry, PlatformLite } from "@/lib/screen-time";
 import { BooleanHabitRow, NegativeHabitRow, QuantityHabitRow } from "./habit-rows";
 import { useTodayLogs } from "./use-today-logs";
 
@@ -29,10 +32,28 @@ type Props = {
   logs: LogLite[];
   pauses: PauseLite[];
   checkin: Pick<DailyCheckin, "energy" | "mood" | "sleep_hours" | "note"> | null;
+  banner: React.ReactNode;
+  platforms: PlatformLite[];
+  screenEntries: Entry[];
+  screenHabitId: string | null;
+  recentTriggers: string[];
 };
 
-export function TodayBoard({ today, habits, categories, logs, pauses, checkin }: Props) {
+export function TodayBoard({
+  today,
+  habits,
+  categories,
+  logs,
+  pauses,
+  checkin,
+  banner,
+  platforms,
+  screenEntries,
+  screenHabitId,
+  recentTriggers,
+}: Props) {
   const { logs: todayLogs, setLog } = useTodayLogs(today, logs);
+  const [slipHabit, setSlipHabit] = useState<Habit | null>(null);
 
   const allLogs = useMemo(
     () => [...logs.filter((l) => l.date < today), ...Object.values(todayLogs)],
@@ -125,6 +146,8 @@ export function TodayBoard({ today, habits, categories, logs, pauses, checkin }:
         }
       />
 
+      {banner}
+
       {complete && (
         <p className="mb-6 rounded-2xl bg-amber-300/10 px-4 py-3 text-center text-sm font-medium text-amber-700 ring-1 ring-amber-300/20 dark:text-amber-200">
           ¡Día completo! Todo tildado.
@@ -169,6 +192,7 @@ export function TodayBoard({ today, habits, categories, logs, pauses, checkin }:
                     habit={habit}
                     state={states.get(habit.id)!}
                     onChange={(change) => setLog(habit.id, change)}
+                    onOccurred={() => setSlipHabit(habit)}
                   />
                 </li>
               ))}
@@ -176,7 +200,22 @@ export function TodayBoard({ today, habits, categories, logs, pauses, checkin }:
           </section>
         )}
 
+        <ScreenTimeCard
+          today={today}
+          platforms={platforms}
+          initialEntries={screenEntries}
+          autoHabitId={screenHabitId}
+        />
+
         <CheckinCard today={today} initial={checkin} />
+
+        <SlipNoteDialog
+          key={slipHabit?.id ?? "none"}
+          habit={slipHabit}
+          date={today}
+          recentTriggers={recentTriggers}
+          onClose={() => setSlipHabit(null)}
+        />
       </div>
     </>
   );

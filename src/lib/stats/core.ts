@@ -59,7 +59,10 @@ export function evaluateDay(
   if (isPausedOn(habit.id, date, pauses)) return "neutral";
 
   if (habit.kind === "negative") {
-    return log?.status === "occurred" ? "occurred" : "clean";
+    if (log?.status === "occurred") return "occurred";
+    // Los automáticos (pantallas) solo cuentan los días con datos cargados.
+    if (habit.auto_source && !log) return "neutral";
+    return "clean";
   }
 
   if (log && isCompleted(log.status)) return log.status as "done" | "minimum";

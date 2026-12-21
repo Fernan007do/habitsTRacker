@@ -298,10 +298,13 @@ export function NegativeHabitRow({
   habit,
   state,
   onChange,
+  onOccurred,
 }: {
   habit: Habit;
   state: TodayState;
   onChange: (change: LogChange) => void;
+  /** Se llama al marcar que pasó: abre la nota de recaída. */
+  onOccurred: () => void;
 }) {
   const occurred = state.status === "occurred";
 
@@ -314,6 +317,7 @@ export function NegativeHabitRow({
     toast("Registrado. Mañana es otro día.", {
       action: { label: "Deshacer", onClick: () => onChange(null) },
     });
+    onOccurred();
   };
 
   return (

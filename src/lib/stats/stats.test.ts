@@ -210,6 +210,17 @@ describe("días limpio (hábitos a evitar)", () => {
     expect(habitStreak(h, indexLogs(logs), noPauses, "2026-12-20")).toMatchObject({ current: 0, best: 19 });
   });
 
+  it("pantallas (automático): los días sin datos no cuentan ni cortan", () => {
+    const h = negative({ id: "pant", auto_source: "screen_time", start: "2026-12-15" });
+    const logs: LogLite[] = [
+      { habit_id: "pant", date: "2026-12-15", status: "done", value: 40 },
+      { habit_id: "pant", date: "2026-12-16", status: "occurred", value: 200 },
+      { habit_id: "pant", date: "2026-12-18", status: "done", value: 30 },
+      { habit_id: "pant", date: "2026-12-20", status: "done", value: 20 },
+    ];
+    expect(habitStreak(h, indexLogs(logs), noPauses, "2026-12-20")).toMatchObject({ current: 2, best: 2 });
+  });
+
   it("siempre es estricto aunque el hábito diga 'nunca dos seguidas'", () => {
     const h = negative({ start: "2026-12-15", streak_mode: "never_miss_twice" });
     const logs = doneOn("neg", ["2026-12-18"], "occurred");

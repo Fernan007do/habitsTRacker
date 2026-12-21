@@ -134,7 +134,9 @@ src/components/        Componentes visuales (ui/ = shadcn)
 src/lib/dates.ts       Fechas en tu zona horaria (nunca UTC) + tests
 src/lib/habits.ts      Lógica de la pantalla Hoy (puras, con tests)
 src/lib/habit-form.ts  Validación del formulario de hábitos + tests
-src/lib/stats/         Rachas, mes contra mes, mapa de calor, XP y niveles (puras, con tests)
+src/lib/stats/         Rachas, mes contra mes, mapa de calor, XP, niveles y puntos flacos (puras, con tests)
+src/lib/projects.ts    Ritmo de proyectos: cuánto falta y cuánto hacer por día + tests
+src/lib/screen-time.ts Tiempo de pantalla: límites, promedios y comparaciones + tests
 src/lib/supabase/      Clientes de Supabase y tipos de la base
 ```
 
@@ -144,4 +146,7 @@ src/lib/supabase/      Clientes de Supabase y tipos de la base
 - **Respuesta instantánea**: al tildar un hábito, la pantalla cambia en el momento y el guardado va en segundo plano. Si falla, vuelve atrás y te avisa.
 - **Rachas**: los días en pausa (Ajustes → Pausas), los días que no tocan y el día de hoy sin terminar no cortan una racha. Las metas semanales cuentan semanas seguidas cumplidas. Los hábitos a evitar cuentan días limpio.
 - **Mes contra mes**: los dos meses se comparan hasta el mismo día (si el mes pasado es más corto, hasta su último día).
+- **Tiempo de pantalla**: se carga en Hoy (por defecto el día de ayer, que ya está cerrado). Si alguna plataforma pasa su límite, el hábito «Pantallas bajo control» cuenta como falla ese día; si está todo dentro del límite, como día limpio. Los días sin datos no cortan la racha. Los límites se cambian en Ajustes → Plataformas.
+- **Recaídas**: al marcar que pasó un hábito a evitar, se abre una nota opcional (disparador, qué sentías, intensidad, plan). Dashboard → Mis puntos flacos muestra los patrones.
+- **Proyectos**: el ritmo necesario es lo que falta dividido por los días que quedan, contando hoy. Un proyecto está «atrasado» si llevás menos de lo que hubieras hecho yendo parejo desde el inicio. Al llegar al total se marca cumplido solo. Los que vencen en 7 días o están atrasados aparecen arriba en Hoy.
 - **Seguridad**: todas las tablas tienen RLS con `user_id = auth.uid()`. Los usuarios anónimos no tienen ningún permiso.

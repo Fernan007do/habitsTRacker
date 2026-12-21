@@ -53,7 +53,8 @@ export function buildDashboard(input: {
 }): DashboardData {
   const { today, habits, categories, index, pauses, checkins } = input;
   const categoryById = new Map(categories.map((c) => [c.id, c]));
-  const tracked = habits.filter((h) => !h.auto_source);
+  // Los positivos automáticos no se tildan; los negativos automáticos (pantallas) sí cuentan.
+  const tracked = habits.filter((h) => !(h.auto_source && h.kind === "positive"));
 
   const streaks = new Map(tracked.map((h) => [h.id, habitStreak(h, index, pauses, today)]));
 

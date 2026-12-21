@@ -1,13 +1,16 @@
 import Link from "next/link";
-import { LayoutDashboard } from "lucide-react";
+import { ChevronRight, LayoutDashboard, ShieldAlert } from "lucide-react";
 import { EmptyState } from "@/components/page-header";
 import { getSession } from "@/lib/data";
+import { startOfPrevMonth } from "@/lib/dates";
+import { chartSeries, screenComparisons, totalLimit } from "@/lib/screen-time";
 import { buildDashboard, checkinsFrom } from "@/lib/stats/dashboard";
 import { loadStatsContext } from "@/lib/stats/load";
 import { CheckinCharts } from "./checkin-charts";
 import { Heatmap } from "./heatmap";
 import { MonthComparisonList } from "./month-comparison";
 import { MonthlyChart } from "./monthly-chart";
+import { ScreenTimeChart } from "./screen-time-chart";
 import { Section } from "./section";
 import { StreaksList } from "./streaks-list";
 import { SummaryCards } from "./summary-cards";
@@ -16,12 +19,26 @@ import { WeekGoals } from "./week-goals";
 export async function DashboardLoader() {
   const ctx = await loadStatsContext();
   const { supabase } = await getSession();
-  const { data: checkins, error } = await supabase
-    .from("daily_checkins")
-    .select("date, energy, mood, sleep_hours")
-    .gte("date", checkinsFrom(ctx.today))
-    .lte("date", ctx.today);
-  if (error) throw new Error(`No se pudieron cargar tus check-ins: ${error.message}`);
+  const [checkinsRes, platformsRes, screenRes, slipsRes] = await Promise.all([
+    supabase
+      .from("daily_checkins")
+      .select("date, energy, mood, sleep_hours")
+      .gte("date", checkinsFrom(ctx.today))
+      .lte("date", ctx.today),
+    supabase.from("platforms").select("id, name, daily_limit_minutes, sort_order").order("sort_order"),
+    supabase
+      .from("screen_time")
+      .select("date, platform_id, minutes")
+      .gte("date", startOfPrevMonth(ctx.today))
+      .lte("date", ctx.today),
+    supabase.from("slip_notes").select("id", { count: "exact", head: true }),
+  ]);
+  const error = checkinsRes.error ?? platformsRes.error ?? screenRes.error ?? slipsRes.error;
+  if (error) throw new Error(`No se pudieron cargar tus datos: ${error.message}`);
+  const checkins = checkinsRes.data;
+  const platforms = platformsRes.data ?? [];
+  const screenEntries = screenRes.data ?? [];
+  const screen = chartSeries(screenEntries, platforms, ctx.today);
 
   if (ctx.habits.length === 0) {
     return (
@@ -78,6 +95,29 @@ export async function DashboardLoader() {
           <MonthlyChart habits={data.quantityHabits} />
         </Section>
       )}
+
+      <Section title="Tiempo de pantalla" description="Últimos 7 días, apilado por plataforma.">
+        <ScreenTimeChart
+          rows={screen.rows}
+          series={screen.series}
+          totalLimit={totalLimit(platforms)}
+          comparisons={screenComparisons(screenEntries, ctx.today)}
+        />
+      </Section>
+
+      <Link
+        href="/dashboard/puntos-flacos"
+        className="flex min-h-16 items-center gap-3 rounded-2xl bg-card px-4 py-3 ring-1 ring-foreground/10 transition-colors hover:bg-foreground/5"
+      >
+        <ShieldAlert className="size-5 text-red-400" />
+        <span className="flex-1">
+          <span className="block font-medium">Mis puntos flacos</span>
+          <span className="block text-xs text-muted-foreground">
+            {slipsRes.count ? `${slipsRes.count} notas de recaída · patrones` : "Patrones de tus notas de recaída"}
+          </span>
+        </span>
+        <ChevronRight className="size-5 text-muted-foreground" />
+      </Link>
 
       <Section title="Energía, ánimo y cumplimiento" description="Últimos 30 días.">
         <CheckinCharts points={data.checkins} />

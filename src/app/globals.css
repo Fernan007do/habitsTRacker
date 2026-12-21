@@ -75,6 +75,9 @@
   --radius: 1rem;
   --series-1: #257de0;
   --series-2: #f47230;
+  --series-3: #00b894;
+  --series-4: #f2a600;
+  --series-5: #ee7fac;
   --series-good: #008a17;
   --heat: #16a34a;
   --sidebar: oklch(0.985 0 0);
@@ -91,6 +94,9 @@
   --background: oklch(0.08 0 0);
   --series-1: #338ced;
   --series-2: #e76624;
+  --series-3: #00a888;
+  --series-4: #d28e05;
+  --series-5: #e24d8b;
   --series-good: #0aac23;
   --heat: #22c55e;
   --foreground: oklch(0.985 0 0);
