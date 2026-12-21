@@ -11,6 +11,8 @@ export type HabitFormValues = {
   target_value: string;
   target_period: Habit["target_period"];
   minimum_value: string;
+  /** Meta por sesión en minutos (sí/no semanal o mensual). Vacío = sin meta por sesión. */
+  daily_target: string;
   scheduled_weekdays: number[]; // vacío = todos los días
   streak_mode: Habit["streak_mode"];
   calendar_keywords: string;
@@ -28,6 +30,7 @@ export type HabitPayload = Pick<
   | "target_value"
   | "target_period"
   | "minimum_value"
+  | "daily_target"
   | "scheduled_weekdays"
   | "streak_mode"
   | "calendar_keywords"
@@ -45,6 +48,7 @@ export function emptyHabitForm(categoryId = ""): HabitFormValues {
     target_value: "1",
     target_period: "daily",
     minimum_value: "",
+    daily_target: "",
     scheduled_weekdays: [],
     streak_mode: "strict",
     calendar_keywords: "",
@@ -63,6 +67,7 @@ export function habitToForm(h: Habit): HabitFormValues {
     target_value: h.target_value?.toString() ?? "",
     target_period: h.target_period,
     minimum_value: h.minimum_value?.toString() ?? "",
+    daily_target: h.daily_target?.toString() ?? "",
     scheduled_weekdays: h.scheduled_weekdays ?? [],
     streak_mode: h.streak_mode,
     calendar_keywords: h.calendar_keywords.join(", "),
@@ -111,6 +116,7 @@ export function formToPayload(
         target_value: 0,
         target_period: "daily",
         minimum_value: null,
+        daily_target: null,
         scheduled_weekdays: weekdays,
         streak_mode: "strict",
         calendar_keywords: keywords,
@@ -135,6 +141,16 @@ export function formToPayload(
     return { ok: false, error: "Elegí una unidad." };
   }
 
+  // Meta por sesión: solo para sí/no semanales o mensuales.
+  const sessionAllowed = v.measure === "boolean" && v.target_period !== "daily";
+  const session = sessionAllowed ? parseNumber(v.daily_target) : null;
+  if (session === "invalid" || session === 0) {
+    return { ok: false, error: "La meta por sesión tiene que ser un número de minutos mayor a 0." };
+  }
+  if (session !== null && minimum !== null && minimum > session) {
+    return { ok: false, error: "El mínimo por sesión no puede ser mayor que la meta por sesión." };
+  }
+
   return {
     ok: true,
     data: {
@@ -146,7 +162,9 @@ export function formToPayload(
       unit: v.measure === "quantity" ? v.unit.trim() : null,
       target_value: target,
       target_period: v.target_period,
-      minimum_value: v.measure === "quantity" ? minimum : null,
+      // Cantidad: mínimo del día. Sesión: mínimo de minutos por sesión.
+      minimum_value: v.measure === "quantity" || session !== null ? minimum : null,
+      daily_target: session,
       scheduled_weekdays: weekdays,
       streak_mode: v.streak_mode,
       calendar_keywords: keywords,
@@ -158,11 +176,17 @@ export function formToPayload(
 const PERIOD = { daily: "por día", weekly: "por semana", monthly: "por mes" } as const;
 
 /** "13 h por semana", "Todos los días", "3 por semana" */
-export function describeTarget(h: Pick<Habit, "kind" | "measure" | "unit" | "target_value" | "target_period" | "minimum_value">): string {
+export function describeTarget(
+  h: Pick<Habit, "kind" | "measure" | "unit" | "target_value" | "target_period" | "minimum_value"> &
+    Partial<Pick<Habit, "daily_target">>,
+): string {
   if (h.kind === "negative") return "A evitar";
   if (h.measure === "boolean") {
     if (h.target_period === "daily") return "Todos los días";
-    return `${h.target_value ?? 1} ${PERIOD[h.target_period]}`;
+    const base = `${h.target_value ?? 1} ${PERIOD[h.target_period]}`;
+    if (!h.daily_target) return base;
+    const min = h.minimum_value != null ? `, mín. ${h.minimum_value}` : "";
+    return `${base} · ${h.daily_target} min por sesión${min}`;
   }
   const base = `${h.target_value ?? 0} ${h.unit ?? ""} ${PERIOD[h.target_period]}`.replace(/\s+/g, " ");
   return h.minimum_value != null ? `${base} · mín. ${h.minimum_value}` : base;

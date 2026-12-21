@@ -15,6 +15,7 @@ export type HabitLite = Pick<
   | "target_period"
   | "scheduled_weekdays"
   | "minimum_value"
+  | "daily_target"
   | "auto_source"
   | "time_of_day"
 > & {
@@ -56,6 +57,42 @@ export function quantityStatus(habit: HabitLite, value: number): LogStatus | nul
   if (value >= target) return "done";
   if (habit.minimum_value != null && value >= habit.minimum_value) return "minimum";
   return "missed";
+}
+
+/**
+ * Hábito con meta por sesión: sí/no semanal o mensual con `daily_target`
+ * (por ejemplo, Estudio personal: 1 por semana, 40 min cada vez).
+ */
+export function isSessionHabit(
+  habit: Pick<HabitLite, "kind" | "measure" | "target_period" | "daily_target">,
+): boolean {
+  return (
+    habit.kind === "positive" &&
+    habit.measure === "boolean" &&
+    habit.target_period !== "daily" &&
+    (habit.daily_target ?? 0) > 0
+  );
+}
+
+/**
+ * Estado de una sesión según los minutos cargados: llega a la meta → done;
+ * al mínimo → minimum; menos → partial (queda anotado, no suma); 0 → null.
+ */
+export function sessionStatus(habit: HabitLite, minutes: number): LogStatus | null {
+  if (!(minutes > 0)) return null;
+  if (minutes >= (habit.daily_target ?? Infinity)) return "done";
+  if (habit.minimum_value != null && minutes >= habit.minimum_value) return "minimum";
+  return "partial";
+}
+
+/** Estado de cualquier hábito que se carga con un valor (cantidad o sesión). */
+export function valueStatus(habit: HabitLite, value: number): LogStatus | null {
+  return isSessionHabit(habit) ? sessionStatus(habit, value) : quantityStatus(habit, value);
+}
+
+/** Unidad en que se carga el valor: las sesiones van siempre en minutos. */
+export function valueUnit(habit: HabitLite): string | null {
+  return isSessionHabit(habit) ? "min" : habit.unit;
 }
 
 export type QuickAdd = { label: string; amount: number };

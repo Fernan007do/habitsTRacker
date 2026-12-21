@@ -1,8 +1,6 @@
 "use client";
 
-import { useAchievements } from "@/components/achievements/achievements-provider";
 import { useState } from "react";
-import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -16,7 +14,8 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { createClient } from "@/lib/supabase/client";
+import { useOffline } from "@/components/offline/offline-provider";
+import { uuid } from "@/lib/offline/ops";
 import { cn } from "@/lib/utils";
 
 const EMOTIONS = ["Aburrimiento", "Ansiedad", "Cansancio", "Estrés", "Soledad", "Tristeza", "Enojo", "Frustración"];
@@ -63,51 +62,38 @@ export function SlipNoteDialog({
   onClose: () => void;
 }) {
   const [trigger, setTrigger] = useState("");
-  const { requestCheck } = useAchievements();
+  const { enqueue } = useOffline();
   const [situation, setSituation] = useState("");
   const [emotion, setEmotion] = useState("");
   const [intensity, setIntensity] = useState<number | null>(null);
   const [plan, setPlan] = useState("");
   const [time, setTime] = useState(nowTime);
-  const [saving, setSaving] = useState(false);
 
-  async function save(e: React.FormEvent) {
+  function save(e: React.FormEvent) {
     e.preventDefault();
     if (!habit) return;
-    setSaving(true);
-    const supabase = createClient();
-    const { data: log } = await supabase
-      .from("habit_logs")
-      .select("id")
-      .eq("habit_id", habit.id)
-      .eq("date", date)
-      .maybeSingle();
-    if (!log) {
-      setSaving(false);
-      toast.error("No encontré el registro de hoy. Probá de nuevo en un segundo.");
-      return;
-    }
     // La hora se interpreta en el reloj del dispositivo (que está en tu zona).
     const [hh, mm] = time.split(":").map(Number);
     const [y, m, d] = date.split("-").map(Number);
     const occurredAt = new Date(y, m - 1, d, hh || 0, mm || 0).toISOString();
 
-    const { error } = await supabase.from("slip_notes").insert({
-      habit_log_id: log.id,
-      occurred_at: occurredAt,
-      trigger: trigger.trim() || null,
-      situation: situation.trim() || null,
-      emotion: emotion.trim() || null,
-      intensity,
-      plan: plan.trim() || null,
-    });
-    setSaving(false);
-    if (error) {
-      toast.error("No se pudo guardar la nota.");
-      return;
-    }
+    // Va a la cola detrás del "pasó" que la originó, así llega después.
+    enqueue(
+      {
+        kind: "slip_note.add",
+        noteId: uuid(),
+        habitId: habit.id,
+        date,
+        occurredAt,
+        trigger: trigger.trim() || null,
+        situation: situation.trim() || null,
+        emotion: emotion.trim() || null,
+        intensity,
+        plan: plan.trim() || null,
+      },
+      `Nota de ${habit.name}`,
+    );
     toast.success("Nota guardada. Bien por mirarlo de frente.");
-    requestCheck();
     onClose();
   }
 
@@ -200,8 +186,8 @@ export function SlipNoteDialog({
           <Button variant="ghost" className="h-11 rounded-xl" onClick={onClose}>
             Ahora no
           </Button>
-          <Button type="submit" form="slip-form" disabled={saving} className="h-11 rounded-xl px-6">
-            {saving ? <Loader2 className="animate-spin" /> : "Guardar nota"}
+          <Button type="submit" form="slip-form" className="h-11 rounded-xl px-6">
+            Guardar nota
           </Button>
         </DialogFooter>
       </DialogContent>

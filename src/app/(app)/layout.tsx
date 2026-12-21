@@ -1,6 +1,8 @@
 import { Suspense } from "react";
 import { AchievementsProvider } from "@/components/achievements/achievements-provider";
 import { CalendarAutoSync } from "@/components/calendar-auto-sync";
+import { OfflineIndicator } from "@/components/offline/offline-indicator";
+import { OfflineProvider } from "@/components/offline/offline-provider";
 import { ServiceWorkerRegister } from "@/components/service-worker-register";
 import { BottomNav, SideNav } from "@/components/nav/app-nav";
 import { ThemeSync } from "@/components/theme-provider";
@@ -17,7 +19,12 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       <SideNav />
       <main className="pb-safe-nav min-w-0 flex-1 md:pb-10">
         <div className="pt-safe-top mx-auto w-full max-w-2xl px-4 md:px-8">
-          <AchievementsProvider>{children}</AchievementsProvider>
+          <AchievementsProvider>
+            <OfflineProvider>
+              <OfflineIndicator />
+              {children}
+            </OfflineProvider>
+          </AchievementsProvider>
         </div>
       </main>
       <BottomNav />

@@ -13,7 +13,8 @@ export type HabitKind = "positive" | "negative";
 export type HabitMeasure = "boolean" | "quantity";
 export type TargetPeriod = "daily" | "weekly" | "monthly";
 export type StreakMode = "strict" | "never_miss_twice";
-export type LogStatus = "done" | "minimum" | "missed" | "skipped" | "occurred";
+/** partial: sesión cargada que no llegó a la meta ni al mínimo (no cuenta como hecha). */
+export type LogStatus = "done" | "minimum" | "missed" | "skipped" | "occurred" | "partial";
 export type LogSource = "manual" | "calendar";
 export type ProjectStatus = "active" | "done" | "archived";
 
@@ -52,6 +53,8 @@ export type Habit = {
   target_period: TargetPeriod;
   scheduled_weekdays: number[] | null;
   minimum_value: number | null;
+  /** Meta por sesión, en minutos (solo sí/no semanales o mensuales). Nulo = sin meta por sesión. */
+  daily_target: number | null;
   streak_mode: StreakMode;
   calendar_keywords: string[];
   /** "HH:MM:SS" o nulo. Hora sugerida para ordenar Hoy. */
@@ -213,6 +216,7 @@ export type Database = {
         | "target_period"
         | "scheduled_weekdays"
         | "minimum_value"
+        | "daily_target"
         | "streak_mode"
         | "calendar_keywords"
         | "auto_source"
@@ -250,7 +254,45 @@ export type Database = {
       push_subscriptions: Table<PushSubscriptionRow, Common>;
     };
     Views: { [_ in never]: never };
-    Functions: { [_ in never]: never };
+    Functions: {
+      apply_habit_log: {
+        Args: { p_habit_id: string; p_date: string; p_status: string; p_value: number | null; p_changed_at: string };
+        Returns: "applied" | "stale";
+      };
+      delete_habit_log: {
+        Args: { p_habit_id: string; p_date: string; p_changed_at: string };
+        Returns: "applied" | "stale";
+      };
+      apply_screen_time: {
+        Args: { p_date: string; p_platform_id: string; p_minutes: number; p_changed_at: string };
+        Returns: "applied" | "stale";
+      };
+      apply_checkin: {
+        Args: {
+          p_date: string;
+          p_energy: number | null;
+          p_mood: number | null;
+          p_sleep_hours: number | null;
+          p_note: string | null;
+          p_changed_at: string;
+        };
+        Returns: "applied" | "stale";
+      };
+      add_slip_note: {
+        Args: {
+          p_id: string;
+          p_habit_id: string;
+          p_date: string;
+          p_occurred_at: string;
+          p_trigger: string | null;
+          p_situation: string | null;
+          p_emotion: string | null;
+          p_intensity: number | null;
+          p_plan: string | null;
+        };
+        Returns: "applied" | "stale";
+      };
+    };
     Enums: { [_ in never]: never };
     CompositeTypes: { [_ in never]: never };
   };

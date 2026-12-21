@@ -92,6 +92,7 @@ export function HabitFormDialog({
   const color = categories.find((c) => c.id === values.category_id)?.color ?? "#888";
   const positive = values.kind === "positive";
   const quantity = positive && values.measure === "quantity";
+  const sessionable = positive && values.measure === "boolean" && values.target_period !== "daily";
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -248,6 +249,36 @@ export function HabitFormDialog({
                     className="h-11 rounded-xl text-base"
                   />
                 </Field>
+              )}
+
+              {sessionable && (
+                <div className="grid grid-cols-2 gap-3">
+                  <Field
+                    label="Meta por sesión (min)"
+                    htmlFor="session-target"
+                    hint="Opcional. Ej.: 40. La sesión cuenta solo si llegás."
+                  >
+                    <Input
+                      id="session-target"
+                      inputMode="numeric"
+                      placeholder="Sin meta"
+                      value={values.daily_target}
+                      onChange={(e) => set("daily_target", e.target.value)}
+                      className="h-11 rounded-xl text-base"
+                    />
+                  </Field>
+                  <Field label="Mínimo por sesión (min)" htmlFor="session-min" hint="Cuenta como versión mínima.">
+                    <Input
+                      id="session-min"
+                      inputMode="numeric"
+                      placeholder="Sin mínimo"
+                      disabled={!values.daily_target.trim()}
+                      value={values.minimum_value}
+                      onChange={(e) => set("minimum_value", e.target.value)}
+                      className="h-11 rounded-xl text-base"
+                    />
+                  </Field>
+                </div>
               )}
 
               <Field label="Racha">

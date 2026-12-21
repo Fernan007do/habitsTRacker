@@ -72,3 +72,39 @@ describe("describeTarget", () => {
     expect(describeTarget({ ...base, measure: "quantity", unit: "min", target_value: 20, target_period: "daily", minimum_value: 5 })).toBe("20 min por día · mín. 5");
   });
 });
+
+describe("meta por sesión", () => {
+  const weeklyForm = (patch: Partial<HabitFormValues> = {}): HabitFormValues => ({
+    ...emptyHabitForm("cat"),
+    name: "Estudio personal",
+    target_period: "weekly",
+    target_value: "1",
+    ...patch,
+  });
+
+  it("guarda meta y mínimo por sesión en un sí/no semanal", () => {
+    const r = formToPayload(weeklyForm({ daily_target: "40", minimum_value: "20" }));
+    expect(r).toMatchObject({ ok: true, data: { measure: "boolean", daily_target: 40, minimum_value: 20 } });
+  });
+
+  it("sin meta por sesión, el mínimo de un sí/no se ignora", () => {
+    const r = formToPayload(weeklyForm({ daily_target: "", minimum_value: "20" }));
+    expect(r).toMatchObject({ ok: true, data: { daily_target: null, minimum_value: null } });
+  });
+
+  it("en un hábito diario no aplica", () => {
+    const r = formToPayload(weeklyForm({ target_period: "daily", daily_target: "40" }));
+    expect(r).toMatchObject({ ok: true, data: { daily_target: null } });
+  });
+
+  it("valida: mínimo mayor que la meta, o meta 0", () => {
+    expect(formToPayload(weeklyForm({ daily_target: "20", minimum_value: "30" }))).toMatchObject({ ok: false });
+    expect(formToPayload(weeklyForm({ daily_target: "0" }))).toMatchObject({ ok: false });
+  });
+
+  it("describe la meta", () => {
+    const h = { kind: "positive" as const, measure: "boolean" as const, unit: null, target_value: 1, target_period: "weekly" as const };
+    expect(describeTarget({ ...h, minimum_value: 20, daily_target: 40 })).toBe("1 por semana · 40 min por sesión, mín. 20");
+    expect(describeTarget({ ...h, minimum_value: null, daily_target: null })).toBe("1 por semana");
+  });
+});

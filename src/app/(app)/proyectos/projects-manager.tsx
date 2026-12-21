@@ -1,21 +1,56 @@
 "use client";
 
-import { useAchievements } from "@/components/achievements/achievements-provider";
-import { useState } from "react";
+import { useOffline } from "@/components/offline/offline-provider";
+import { useOfflineView } from "@/components/offline/use-offline-view";
+import { useMemo, useState } from "react";
 import { ChevronDown, ChevronUp, FolderKanban, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { EmptyState } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { celebrate } from "@/lib/celebrate";
 import { projectPace } from "@/lib/projects";
+import { uuid, type Op } from "@/lib/offline/ops";
+import { overlayProgress, overlayProjects } from "@/lib/offline/overlay";
 import { createClient } from "@/lib/supabase/client";
 import type { Project, ProjectProgress } from "@/lib/supabase/types";
 import { ProjectCard } from "./project-card";
 import { ProjectFormDialog, type ProjectPayload } from "./project-form-dialog";
 
 type Editing = { mode: "create" } | { mode: "edit"; project: Project } | null;
+type Data = { projects: Project[]; progress: ProjectProgress[] };
 
+function applyOps(data: Data, ops: Op[]): Data {
+  return {
+    projects: overlayProjects(data.projects, ops),
+    progress: overlayProgress(data.progress, ops).map((r) => ({ user_id: "", created_at: "", ...r })),
+  };
+}
+
+/** Avances y cambios de estado funcionan sin conexión; crear o editar un proyecto, no. */
 export function ProjectsManager({
+  today,
+  loadedAt,
+  initialProjects,
+  initialProgress,
+}: {
+  today: string;
+  loadedAt: number;
+  initialProjects: Project[];
+  initialProgress: ProjectProgress[];
+}) {
+  const base = useMemo(() => ({ projects: initialProjects, progress: initialProgress }), [initialProjects, initialProgress]);
+  const view = useOfflineView(base, loadedAt, applyOps);
+  return (
+    <ProjectsBoard
+      key={view.key}
+      today={today}
+      initialProjects={view.value.projects}
+      initialProgress={view.value.progress}
+    />
+  );
+}
+
+function ProjectsBoard({
   today,
   initialProjects,
   initialProgress,
@@ -28,7 +63,7 @@ export function ProjectsManager({
   const [progress, setProgress] = useState(initialProgress);
   const [editing, setEditing] = useState<Editing>(null);
   const [showClosed, setShowClosed] = useState(false);
-  const { requestCheck } = useAchievements();
+  const { enqueue } = useOffline();
 
   const doneOf = (id: string, list = progress) =>
     list.filter((r) => r.project_id === id).reduce((s, r) => s + Number(r.units_done), 0);
@@ -36,6 +71,13 @@ export function ProjectsManager({
   const active = projects.filter((p) => p.status === "active");
   const closed = projects.filter((p) => p.status !== "active");
 
+  /** Cumplido / archivado / reabierto: va a la cola, anda sin conexión. */
+  function setStatus(p: Project, patch: Pick<Project, "status"> & { completed_at?: string | null }) {
+    setProjects((list) => list.map((x) => (x.id === p.id ? { ...x, ...patch } : x)));
+    enqueue({ kind: "project.update", projectId: p.id, patch }, p.name);
+  }
+
+  /** Editar los datos del proyecto necesita conexión. */
   async function patchProject(p: Project, patch: Partial<Project>) {
     const snapshot = projects;
     setProjects((list) => list.map((x) => (x.id === p.id ? { ...x, ...patch } : x)));
@@ -49,41 +91,41 @@ export function ProjectsManager({
   }
 
   async function addProgress(p: Project, units: number, note: string | null) {
-    const supabase = createClient();
-    const { data, error } = await supabase
-      .from("project_progress")
-      .insert({ project_id: p.id, date: today, units_done: units, note })
-      .select()
-      .single();
-    if (error) {
-      toast.error("No se pudo sumar el avance.");
-      return false;
-    }
-    const next = [data, ...progress];
+    // Id generado acá: si se reintenta el envío, no se duplica.
+    const row: ProjectProgress = {
+      id: uuid(),
+      user_id: "",
+      project_id: p.id,
+      date: today,
+      units_done: units,
+      note,
+      created_at: new Date().toISOString(),
+    };
+    const next = [row, ...progress];
     setProgress(next);
-    requestCheck();
+    enqueue({ kind: "project_progress.add", rowId: row.id, projectId: p.id, date: today, units, note }, p.name);
 
     const pace = projectPace(p, doneOf(p.id, next), today);
     if (pace.health === "done" && p.total_units != null) {
-      await patchProject(p, { status: "done", completed_at: new Date().toISOString() });
+      setStatus(p, { status: "done", completed_at: new Date().toISOString() });
       void celebrate(null, "#FBBF24", true);
       toast.success(`¡${p.name} cumplido! 🎉`);
     }
     return true;
   }
 
-  async function removeProgress(row: ProjectProgress) {
-    const snapshot = progress;
+  function removeProgress(row: ProjectProgress) {
     setProgress((list) => list.filter((r) => r.id !== row.id));
-    const { error } = await createClient().from("project_progress").delete().eq("id", row.id);
-    if (error) {
-      setProgress(snapshot);
-      toast.error("No se pudo borrar el avance.");
-    }
+    const name = projects.find((p) => p.id === row.project_id)?.name ?? "Proyecto";
+    enqueue({ kind: "project_progress.delete", rowId: row.id }, name);
   }
 
   async function save(payload: ProjectPayload) {
     const supabase = createClient();
+    if (!navigator.onLine) {
+      toast.error("Para crear o editar un proyecto necesitás conexión. Los avances sí se guardan sin señal.");
+      return false;
+    }
     if (editing?.mode === "edit") {
       const ok = await patchProject(editing.project, payload);
       if (!ok) return false;
@@ -123,19 +165,16 @@ export function ProjectsManager({
                 onAdd={(units, note) => addProgress(p, units, note)}
                 onRemoveProgress={removeProgress}
                 onEdit={() => setEditing({ mode: "edit", project: p })}
-                onComplete={async () => {
-                  if (await patchProject(p, { status: "done", completed_at: new Date().toISOString() })) {
-                    requestCheck();
-                    void celebrate(null, "#FBBF24", true);
-                    toast.success(`¡${p.name} cumplido! 🎉`);
-                  }
+                onComplete={() => {
+                  setStatus(p, { status: "done", completed_at: new Date().toISOString() });
+                  void celebrate(null, "#FBBF24", true);
+                  toast.success(`¡${p.name} cumplido! 🎉`);
                 }}
-                onArchive={async () => {
-                  if (await patchProject(p, { status: "archived" })) {
-                    toast(`"${p.name}" archivado.`, {
-                      action: { label: "Deshacer", onClick: () => void patchProject(p, { status: "active" }) },
-                    });
-                  }
+                onArchive={() => {
+                  setStatus(p, { status: "archived" });
+                  toast(`"${p.name}" archivado.`, {
+                    action: { label: "Deshacer", onClick: () => setStatus(p, { status: "active" }) },
+                  });
                 }}
               />
             </li>
@@ -169,7 +208,7 @@ export function ProjectsManager({
                   <Button
                     variant="ghost"
                     className="h-10"
-                    onClick={() => void patchProject(p, { status: "active", completed_at: null })}
+                    onClick={() => setStatus(p, { status: "active", completed_at: null })}
                   >
                     Reabrir
                   </Button>

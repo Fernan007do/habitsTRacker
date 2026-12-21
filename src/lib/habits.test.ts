@@ -6,6 +6,9 @@ import {
   formatValue,
   isPausedOn,
   isPlannedOn,
+  isSessionHabit,
+  sessionStatus,
+  valueStatus,
   isScheduledOn,
   periodProgress,
   quantityStatus,
@@ -24,6 +27,7 @@ const base: HabitLite = {
   target_period: "daily",
   scheduled_weekdays: null,
   minimum_value: null,
+  daily_target: null,
   auto_source: null,
   time_of_day: null,
 };
@@ -191,6 +195,7 @@ describe("planificados por el calendario", () => {
     target_period: "weekly" as const,
     scheduled_weekdays: null,
     minimum_value: null,
+    daily_target: null,
     auto_source: null,
     time_of_day: null,
   };
@@ -217,5 +222,52 @@ describe("planificados por el calendario", () => {
     const planned = { ...weeklyFlex, plannedDates: new Set(["2026-12-20"]) };
     const pause = [{ habit_id: null, start_date: "2026-12-18", end_date: "2026-12-22" }];
     expect(todayState(planned, undefined, "2026-12-20", pause).countsToday).toBe(false);
+  });
+});
+
+describe("meta por sesión (daily_target)", () => {
+  const estudio: HabitLite = {
+    ...base,
+    id: "estudio",
+    target_period: "weekly",
+    target_value: 1,
+    daily_target: 40,
+    minimum_value: 20,
+  };
+
+  it("solo aplica a sí/no semanales o mensuales con meta por sesión", () => {
+    expect(isSessionHabit(estudio)).toBe(true);
+    expect(isSessionHabit({ ...estudio, target_period: "daily" })).toBe(false);
+    expect(isSessionHabit({ ...estudio, measure: "quantity" })).toBe(false);
+    expect(isSessionHabit({ ...estudio, daily_target: null })).toBe(false);
+  });
+
+  it("límites: meta, mínimo y parcial", () => {
+    expect(sessionStatus(estudio, 40)).toBe("done");
+    expect(sessionStatus(estudio, 39)).toBe("minimum");
+    expect(sessionStatus(estudio, 20)).toBe("minimum");
+    expect(sessionStatus(estudio, 19)).toBe("partial");
+    expect(sessionStatus(estudio, 0)).toBeNull();
+  });
+
+  it("sin mínimo, todo lo que no llega a la meta es parcial", () => {
+    const noMin = { ...estudio, minimum_value: null };
+    expect(sessionStatus(noMin, 39)).toBe("partial");
+    expect(valueStatus(noMin, 45)).toBe("done");
+  });
+
+  it("una sesión parcial no suma a la meta de la semana; una mínima sí", () => {
+    const logs = [
+      { habit_id: "estudio", date: "2026-12-14", status: "partial" as const, value: 15 },
+      { habit_id: "estudio", date: "2026-12-15", status: "partial" as const, value: 30 },
+    ];
+    expect(periodProgress(estudio, logs, "2026-12-20")).toEqual({ current: 0, target: 1 });
+    const withMin = [...logs, { habit_id: "estudio", date: "2026-12-16", status: "minimum" as const, value: 25 }];
+    expect(periodProgress(estudio, withMin, "2026-12-20")).toEqual({ current: 1, target: 1 });
+  });
+
+  it("hoy: una sesión parcial no marca el día como hecho", () => {
+    const s = todayState(estudio, { habit_id: "estudio", date: "2026-12-20", status: "partial", value: 15 }, "2026-12-20", []);
+    expect(s).toMatchObject({ doneToday: false, countsToday: false, value: 15 });
   });
 });

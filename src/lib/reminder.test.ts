@@ -12,6 +12,7 @@ const h = (id: string, patch: object = {}) => ({
   target_period: "daily" as const,
   scheduled_weekdays: null,
   minimum_value: null,
+  daily_target: null,
   auto_source: null,
   time_of_day: null,
   ...patch,

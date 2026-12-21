@@ -1,14 +1,13 @@
 "use client";
 
-import { useAchievements } from "@/components/achievements/achievements-provider";
+import { useOffline } from "@/components/offline/offline-provider";
 import { useState } from "react";
-import { ChevronDown, Loader2, MonitorSmartphone, ShieldAlert, ShieldCheck } from "lucide-react";
+import { ChevronDown, MonitorSmartphone, ShieldAlert, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { addDays } from "@/lib/dates";
 import { formatMinutes, overLimit, screenHabitLog, type Entry, type PlatformLite } from "@/lib/screen-time";
-import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 
 /**
@@ -28,11 +27,10 @@ export function ScreenTimeCard({
 }) {
   const yesterday = addDays(today, -1);
   const [entries, setEntries] = useState(initialEntries);
-  const { requestCheck } = useAchievements();
+  const { enqueue } = useOffline();
   const hasDay = (d: string) => entries.some((e) => e.date === d);
   const [day, setDay] = useState(hasDay(yesterday) ? today : yesterday);
   const [open, setOpen] = useState(!hasDay(yesterday));
-  const [saving, setSaving] = useState(false);
   const [values, setValues] = useState<Record<string, string>>(() => valuesFor(day));
 
   function valuesFor(d: string) {
@@ -49,7 +47,7 @@ export function ScreenTimeCard({
   const dayEntries = (d: string) => entries.filter((e) => e.date === d);
   const yesterdayOver = overLimit(dayEntries(yesterday), platforms);
 
-  async function save(e: React.FormEvent) {
+  function save(e: React.FormEvent) {
     e.preventDefault();
     const rows: Entry[] = [];
     for (const p of platforms) {
@@ -67,15 +65,9 @@ export function ScreenTimeCard({
       return;
     }
 
-    setSaving(true);
-    const supabase = createClient();
-    const { error } = await supabase
-      .from("screen_time")
-      .upsert(rows, { onConflict: "user_id,date,platform_id" });
-    if (error) {
-      setSaving(false);
-      toast.error("No se pudo guardar el tiempo de pantalla.");
-      return;
+    const nameOf = (id: string) => platforms.find((p) => p.id === id)?.name ?? "Pantalla";
+    for (const r of rows) {
+      enqueue({ kind: "screen_time.set", date: r.date, platformId: r.platform_id, minutes: r.minutes }, nameOf(r.platform_id));
     }
 
     const merged = [...entries.filter((x) => !(x.date === day && rows.some((r) => r.platform_id === x.platform_id))), ...rows];
@@ -83,16 +75,11 @@ export function ScreenTimeCard({
 
     if (autoHabitId) {
       const log = screenHabitLog(merged.filter((x) => x.date === day), platforms);
-      const { error: logError } = await supabase
-        .from("habit_logs")
-        .upsert(
-          { habit_id: autoHabitId, date: day, status: log.status, value: log.value, source: "manual" },
-          { onConflict: "habit_id,date" },
-        );
-      if (logError) toast.error("Se guardaron los minutos, pero no el hábito de pantallas.");
+      enqueue(
+        { kind: "habit_log.set", habitId: autoHabitId, date: day, status: log.status, value: log.value },
+        "Pantallas bajo control",
+      );
     }
-    setSaving(false);
-    requestCheck();
 
     const over = overLimit(merged.filter((x) => x.date === day), platforms);
     if (over.length) toast(`Te pasaste en ${over.map((p) => p.name).join(", ")}. Mañana se recupera.`);
@@ -201,8 +188,8 @@ export function ScreenTimeCard({
             </ul>
           )}
 
-          <Button type="submit" disabled={saving || platforms.length === 0} className="h-12 w-full rounded-xl text-base">
-            {saving ? <Loader2 className="animate-spin" /> : "Guardar"}
+          <Button type="submit" disabled={platforms.length === 0} className="h-12 w-full rounded-xl text-base">
+            Guardar
           </Button>
         </form>
       )}

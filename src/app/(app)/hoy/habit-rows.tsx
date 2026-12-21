@@ -12,9 +12,12 @@ import { celebrate } from "@/lib/celebrate";
 import {
   formatValue,
   isCompleted,
-  quantityStatus,
+  isSessionHabit,
   quickAddOptions,
   roundValue,
+  valueStatus,
+  valueUnit,
+  type QuickAdd,
   type TodayState,
 } from "@/lib/habits";
 import type { Habit } from "@/lib/supabase/types";
@@ -184,7 +187,7 @@ function MinimumButton({
 }
 
 // ---------------------------------------------------------------------------
-// Cantidad (horas, minutos, veces)
+// Cantidad (horas, minutos, veces) y sesiones con meta de minutos
 // ---------------------------------------------------------------------------
 export function QuantityHabitRow({
   habit,
@@ -200,8 +203,15 @@ export function QuantityHabitRow({
   const [custom, setCustom] = useState("");
   const { pulseKey, pulse } = usePulse();
   const done = state.status === "done";
+  const session = isSessionHabit(habit);
+  const unit = valueUnit(habit);
 
-  const dailyTarget = habit.target_period === "daily" ? habit.target_value ?? 0 : null;
+  // Meta del día: la diaria, o la de la sesión (Estudio personal: 40 min).
+  const dailyTarget = session
+    ? habit.daily_target
+    : habit.target_period === "daily"
+      ? (habit.target_value ?? 0)
+      : null;
   const barValue = dailyTarget
     ? state.value / dailyTarget
     : period && period.target
@@ -210,7 +220,7 @@ export function QuantityHabitRow({
 
   const setValue = (value: number, point: { clientX: number; clientY: number } | null) => {
     const v = roundValue(Math.max(0, value));
-    const status = quantityStatus(habit, v);
+    const status = valueStatus(habit, v);
     onChange(status ? { status, value: v } : null);
     if (status === "done" && !done) {
       pulse();
@@ -226,13 +236,23 @@ export function QuantityHabitRow({
         : undefined,
   });
 
+  const minimumMark = state.status === "minimum" ? " · mínima ✓" : "";
   const subtitle = state.paused
     ? "En pausa"
-    : dailyTarget
-      ? `${formatValue(state.value, habit.unit)} / ${formatValue(dailyTarget, habit.unit)} hoy${
-          state.status === "minimum" ? " · mínima ✓" : ""
-        }`
-      : `Hoy: ${formatValue(state.value, habit.unit)} · ${periodText(habit, period)}`;
+    : session
+      ? `Sesión: ${formatValue(state.value, unit)} / ${formatValue(dailyTarget ?? 0, unit)}${minimumMark} · ${periodText(habit, period)}`
+      : dailyTarget
+        ? `${formatValue(state.value, unit)} / ${formatValue(dailyTarget, unit)} hoy${minimumMark}`
+        : `Hoy: ${formatValue(state.value, unit)} · ${periodText(habit, period)}`;
+
+  // Sesiones: +15, +30 y un botón que carga la meta justa.
+  const quickAdds: (QuickAdd & { exact?: boolean })[] = session
+    ? [
+        { label: "+15 min", amount: 15 },
+        { label: "+30 min", amount: 30 },
+        { label: `${dailyTarget} min`, amount: dailyTarget ?? 0, exact: true },
+      ]
+    : quickAddOptions(unit);
 
   return (
     <div
@@ -264,12 +284,12 @@ export function QuantityHabitRow({
       {open && !state.paused && (
         <div className="space-y-3 border-t border-border px-3 pt-3 pb-3">
           <div className="grid grid-cols-3 gap-2">
-            {quickAddOptions(habit.unit).map((q) => (
+            {quickAdds.map((q) => (
               <Button
                 key={q.label}
                 variant="secondary"
                 className="h-12 rounded-xl text-base"
-                onClick={(e) => setValue(state.value + q.amount, e)}
+                onClick={(e) => setValue(q.exact ? q.amount : state.value + q.amount, e)}
               >
                 {q.label}
               </Button>
@@ -290,7 +310,7 @@ export function QuantityHabitRow({
           >
             <Input
               inputMode="decimal"
-              placeholder={`Total de hoy (${habit.unit ?? "cantidad"})`}
+              placeholder={session ? "Minutos de la sesión" : `Total de hoy (${unit ?? "cantidad"})`}
               value={custom}
               onChange={(e) => setCustom(e.target.value)}
               className="h-12 rounded-xl text-base"

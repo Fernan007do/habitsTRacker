@@ -73,6 +73,8 @@ export function SettingsPanel({
 
   async function logout() {
     await createClient().auth.signOut();
+    // Borra la copia de tus datos que quedó guardada para usar sin conexión.
+    navigator.serviceWorker?.controller?.postMessage({ type: "clear" });
     router.replace("/login");
     router.refresh();
   }

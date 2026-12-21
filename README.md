@@ -27,6 +27,7 @@ App web personal para seguir mis hábitos. Next.js 16, Supabase, Tailwind y shad
    - `supabase/migrations/0003_seed.sql` (carga tus hábitos cuando se crea tu usuario)
    - `supabase/migrations/0004_habit_time.sql` (hora sugerida para ordenar el día)
    - `supabase/migrations/0005_calendar_push.sql` (Google Calendar y recordatorio)
+   - `supabase/migrations/0006_offline_sessions.sql` (modo sin conexión y meta por sesión)
 
 **Regla general:** cada vez que aparezca un archivo nuevo en `supabase/migrations/`, corrélo una vez en el SQL Editor, siguiendo el número.
 
@@ -161,6 +162,12 @@ En iPhone las notificaciones solo funcionan con la app **instalada** (paso 7) y 
 
 Se abre a pantalla completa, con su ícono y fondo oscuro, como una app más. Ajustes muestra estas mismas instrucciones mientras no la tengas instalada.
 
+### Sin conexión
+
+Con la app publicada (en `npm run dev` está apagado a propósito), **Hoy** y **Proyectos** abren sin señal con la última copia de tus datos. Podés tildar, cargar minutos, el check-in, el tiempo de pantalla, notas de recaída y avances de proyectos. Arriba aparece «Sin conexión · 3 cambios pendientes». Cuando vuelve la señal, se mandan solos, en orden y sin duplicarse. El Dashboard, Logros, Puntos flacos y Ajustes necesitan conexión.
+
+Si el aviso dice «falta correr la migración 0006», corré ese archivo en el SQL Editor: los cambios quedan guardados en el celular hasta entonces.
+
 ---
 
 ## 8. Cómo está organizado
@@ -179,6 +186,8 @@ src/lib/projects.ts    Ritmo de proyectos: cuánto falta y cuánto hacer por dí
 src/lib/screen-time.ts Tiempo de pantalla: límites, promedios y comparaciones + tests
 src/lib/calendar.ts    Lectura del calendario y cruce con hábitos + tests
 src/lib/reminder.ts    Qué te falta de hoy para el recordatorio + tests
+src/lib/offline/       Cola sin conexión (IndexedDB), sincronización y conflictos + tests
+public/sw.js           Service worker: notificaciones y copia para usar sin señal
 src/app/api/cron/      Cron jobs de Vercel (calendario 04:00, recordatorio 21:00)
 src/lib/supabase/      Clientes de Supabase y tipos de la base
 ```
@@ -186,7 +195,9 @@ src/lib/supabase/      Clientes de Supabase y tipos de la base
 ### Decisiones importantes
 
 - **Fechas**: el "hoy" se calcula con la zona horaria de tu perfil (Ajustes → Zona horaria). Las fechas se guardan como `date`, sin hora, así nunca se corren por UTC.
-- **Respuesta instantánea**: al tildar un hábito, la pantalla cambia en el momento y el guardado va en segundo plano. Si falla, vuelve atrás y te avisa.
+- **Respuesta instantánea y sin conexión**: al tildar, la pantalla cambia en el momento y el cambio va a una cola guardada en el dispositivo (IndexedDB). Con señal se manda enseguida; sin señal, cuando vuelva. Varios cambios sobre lo mismo se juntan y llega el último. Si el servidor rechaza uno para siempre (por ejemplo, borraste ese hábito), te avisa cuál.
+- **Conflictos**: gana el cambio más reciente según cuándo lo hiciste, no cuándo llegó. Si tildaste algo sin señal en el celular a las 9 y lo destildaste en la compu a las 10, queda destildado aunque el celular se conecte después. La hora del dispositivo nunca puede ser posterior a la del servidor.
+- **Meta por sesión**: un hábito sí/no semanal o mensual puede pedir minutos por vez (Estudio personal: 40 min, mínimo 20). Llegar a la meta cuenta como hecho, llegar al mínimo como versión mínima, y menos queda anotado pero no suma.
 - **Rachas**: los días en pausa (Ajustes → Pausas), los días que no tocan y el día de hoy sin terminar no cortan una racha. Las metas semanales cuentan semanas seguidas cumplidas. Los hábitos a evitar cuentan días limpio.
 - **Mes contra mes**: los dos meses se comparan hasta el mismo día (si el mes pasado es más corto, hasta su último día).
 - **Tiempo de pantalla**: se carga en Hoy (por defecto el día de ayer, que ya está cerrado). Si alguna plataforma pasa su límite, el hábito «Pantallas bajo control» cuenta como falla ese día; si está todo dentro del límite, como día limpio. Los días sin datos no cortan la racha. Los límites se cambian en Ajustes → Plataformas.

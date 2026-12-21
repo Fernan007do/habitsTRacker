@@ -1,12 +1,11 @@
 "use client";
 
-import { useAchievements } from "@/components/achievements/achievements-provider";
 import { useRef, useState } from "react";
-import { BatteryMedium, ChevronDown, Moon, Smile } from "lucide-react";
 import { toast } from "sonner";
+import { useOffline } from "@/components/offline/offline-provider";
+import { BatteryMedium, ChevronDown, Moon, Smile } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { createClient } from "@/lib/supabase/client";
 import type { DailyCheckin } from "@/lib/supabase/types";
 import { cn } from "@/lib/utils";
 
@@ -63,18 +62,21 @@ export function CheckinCard({ today, initial }: { today: string; initial: Values
   const [open, setOpen] = useState(!initial);
   const [sleepText, setSleepText] = useState(initial?.sleep_hours?.toString() ?? "");
   const noteTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const queue = useRef(Promise.resolve());
-  const { requestCheck } = useAchievements();
+  const { enqueue } = useOffline();
 
   const save = (next: Values) => {
     setValues(next);
-    queue.current = queue.current.then(async () => {
-      const { error } = await createClient()
-        .from("daily_checkins")
-        .upsert({ date: today, ...next }, { onConflict: "user_id,date" });
-      if (error) toast.error("No se pudo guardar el check-in.");
-      else requestCheck();
-    });
+    enqueue(
+      {
+        kind: "checkin.set",
+        date: today,
+        energy: next.energy,
+        mood: next.mood,
+        sleepHours: next.sleep_hours,
+        note: next.note,
+      },
+      "Check-in",
+    );
   };
 
   const set = <K extends keyof Values>(k: K, v: Values[K]) => save({ ...values, [k]: v });

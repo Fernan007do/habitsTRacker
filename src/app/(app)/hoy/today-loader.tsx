@@ -1,15 +1,16 @@
 import { SyncNote } from "@/components/sync-note";
 import { getSyncStatus } from "@/lib/calendar-status";
-import { getSession, getToday } from "@/lib/data";
+import { getLoadedAt, getSession, getToday } from "@/lib/data";
 import { addDays, startOfMonth, startOfWeek } from "@/lib/dates";
 import { needsAttention, projectPace } from "@/lib/projects";
 import { ProjectsBanner } from "./projects-banner";
-import { TodayBoard } from "./today-board";
+import { TodayView } from "./today-view";
 
 /** Trae todo lo que necesita la pantalla Hoy en paralelo. */
 export async function TodayLoader() {
   const { supabase, profile } = await getSession();
   const today = await getToday(profile.timezone);
+  const loadedAt = await getLoadedAt();
   const from = [startOfWeek(today), startOfMonth(today)].sort()[0];
 
   // Calendario: si falta la migración 0005, sigue sin planificados.
@@ -91,7 +92,9 @@ export async function TodayLoader() {
   const [plansRes, syncStatus] = await calendarPromise;
 
   return (
-    <TodayBoard
+    <TodayView
+      timezone={profile.timezone}
+      loadedAt={loadedAt}
       plans={plansRes.error ? [] : plansRes.data}
       syncNote={<SyncNote status={syncStatus} linkToSettings />}
       banner={<ProjectsBanner projects={attention} />}

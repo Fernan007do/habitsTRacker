@@ -11,6 +11,7 @@ import {
   compareChronological,
   dayProgress,
   formatTime,
+  isSessionHabit,
   periodProgress,
   todayState,
   type LogLite,
@@ -39,6 +40,8 @@ type Props = {
   recentTriggers: string[];
   plans: Pick<CalendarPlan, "habit_id" | "event_title" | "start_time">[];
   syncNote: React.ReactNode;
+  /** La copia guardada es de un día anterior (sin conexión): fecha de esa copia. */
+  staleFrom?: string | null;
 };
 
 export function TodayBoard({
@@ -55,6 +58,7 @@ export function TodayBoard({
   recentTriggers,
   plans,
   syncNote,
+  staleFrom,
 }: Props) {
   // Lo que el calendario planificó para hoy pasa a obligatorio, con la hora del evento.
   const planByHabit = useMemo(() => new Map(plans.map((p) => [p.habit_id, p])), [plans]);
@@ -115,7 +119,7 @@ export function TodayBoard({
 
   const renderRow = (habit: Habit, period: { current: number; target: number } | null) => {
     const category = categoryById.get(habit.category_id);
-    const Row = habit.measure === "quantity" ? QuantityHabitRow : BooleanHabitRow;
+    const Row = habit.measure === "quantity" || isSessionHabit(habit) ? QuantityHabitRow : BooleanHabitRow;
     return (
       <li key={habit.id}>
         <Row
@@ -126,7 +130,7 @@ export function TodayBoard({
           planned={planByHabit.get(habit.id)?.event_title}
           state={states.get(habit.id)!}
           period={period}
-          onChange={(change) => setLog(habit.id, change)}
+          onChange={(change) => setLog(habit.id, change, habit.name)}
         />
       </li>
     );
@@ -162,7 +166,14 @@ export function TodayBoard({
         }
       />
 
-      {banner}
+      {staleFrom ? (
+        <p className="mb-6 rounded-2xl bg-card px-4 py-3 text-sm text-muted-foreground ring-1 ring-foreground/10">
+          Sin conexión: tus datos son del {formatLongDate(staleFrom).toLowerCase()}. Lo que tildes hoy se guarda y
+          se sincroniza cuando vuelva la señal.
+        </p>
+      ) : (
+        banner
+      )}
 
       {complete && (
         <p className="mb-6 rounded-2xl bg-amber-300/10 px-4 py-3 text-center text-sm font-medium text-amber-700 ring-1 ring-amber-300/20 dark:text-amber-200">
@@ -207,7 +218,7 @@ export function TodayBoard({
                   <NegativeHabitRow
                     habit={habit}
                     state={states.get(habit.id)!}
-                    onChange={(change) => setLog(habit.id, change)}
+                    onChange={(change) => setLog(habit.id, change, habit.name)}
                     onOccurred={() => setSlipHabit(habit)}
                   />
                 </li>

@@ -42,6 +42,12 @@ export const getSession = cache(async () => {
  * `io()` le avisa a Next que leemos la hora actual (con Cache Components
  * no se puede leer `new Date()` sin esto).
  */
+/** Momento en que se generaron los datos (ms), para mostrar encima lo cargado sin conexión. */
+export async function getLoadedAt(): Promise<number> {
+  await io();
+  return Date.now();
+}
+
 export async function getToday(timezone: string): Promise<string> {
   await io();
   return todayInTz(timezone);

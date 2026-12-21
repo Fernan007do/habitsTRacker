@@ -23,6 +23,7 @@ const daily = (patch: Partial<StatsHabit> = {}): StatsHabit => ({
   target_period: "daily",
   scheduled_weekdays: null,
   minimum_value: null,
+  daily_target: null,
   auto_source: null,
   time_of_day: null,
   streak_mode: "strict",
