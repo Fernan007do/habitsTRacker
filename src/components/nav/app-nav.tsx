@@ -23,9 +23,9 @@ export function BottomNav() {
   return (
     <nav
       aria-label="Navegación principal"
-      className="pb-safe fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background/85 backdrop-blur-lg md:hidden"
+      className="pb-safe fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background/95 backdrop-blur-lg md:hidden"
     >
-      <ul className="mx-auto grid max-w-md grid-cols-4">
+      <ul className="mx-auto grid w-full max-w-md grid-cols-4">
         {ITEMS.map(({ href, label, icon: Icon }) => {
           const active = isActive(href);
           return (
@@ -34,8 +34,8 @@ export function BottomNav() {
                 href={href}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "flex h-16 flex-col items-center justify-center gap-1 text-[11px] font-medium transition-colors",
-                  active ? "text-foreground" : "text-muted-foreground",
+                  "flex h-16 min-w-0 flex-col items-center justify-center gap-1 truncate text-[11px] font-medium transition-colors",
+                  active ? "text-foreground" : "text-foreground/60",
                 )}
               >
                 <Icon className={cn("size-6", active && "stroke-[2.4]")} />

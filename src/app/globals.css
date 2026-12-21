@@ -141,6 +141,11 @@
   html {
     @apply font-sans;
   }
+  /* Nada puede ensanchar la página: sin scroll horizontal en el celular. */
+  html,
+  body {
+    overflow-x: clip;
+  }
 }
 /* Pulso al tildar un hábito */
 @keyframes habit-pulse {

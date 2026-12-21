@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTheme } from "next-themes";
@@ -52,12 +52,17 @@ export function SettingsPanel({
     return true;
   }
 
+  // El cambio es instantáneo (solo cambia la clase del <html>); el guardado en
+  // el perfil va de fondo y no recarga la página. Si tocás varias veces seguidas,
+  // solo el último guardado puede deshacer el cambio si falla.
+  const themeSave = useRef(0);
   async function onThemeChange(dark: boolean) {
     const theme: Theme = dark ? "dark" : "light";
     const previous: Theme = isDark ? "dark" : "light";
-    setTheme(theme); // optimista
-    if (!(await saveProfile({ theme }))) setTheme(previous);
-    else router.refresh();
+    setTheme(theme);
+    const id = ++themeSave.current;
+    const ok = await saveProfile({ theme });
+    if (!ok && id === themeSave.current) setTheme(previous);
   }
 
   async function onTimezoneChange(tz: string) {

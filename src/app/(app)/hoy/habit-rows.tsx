@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { CalendarCheck, Check, Minus, ShieldAlert, ShieldCheck } from "lucide-react";
+import { CalendarCheck, Check, ShieldAlert, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 import { IconByName } from "@/components/icon-by-name";
 import { ProgressBar } from "@/components/progress-ring";
@@ -98,7 +98,7 @@ function HabitIcon({ habit, color, done }: { habit: Habit; color: string; done: 
 }
 
 const rowClass =
-  "no-touch-callout flex min-h-16 w-full items-center gap-3 rounded-2xl bg-card px-3 py-2.5 text-left ring-1 ring-foreground/10 transition-[background-color,opacity] active:scale-[0.99] disabled:opacity-40";
+  "no-touch-callout flex min-h-16 w-full min-w-0 items-center gap-3 rounded-2xl bg-card px-3 py-2.5 text-left ring-1 ring-foreground/10 transition-[background-color,opacity] active:scale-[0.99] disabled:opacity-40";
 
 // ---------------------------------------------------------------------------
 // Sí/no
@@ -112,76 +112,34 @@ export function BooleanHabitRow({ habit, color, categoryName, time, planned, sta
     pulse();
     void celebrate(point, color);
   };
-  const toggleMinimum = (point: { clientX: number; clientY: number } | null) => {
-    if (state.status === "minimum") return onChange(null);
-    onChange({ status: "minimum", value: null });
-    pulse();
-    void celebrate(point, color);
-  };
-
   const press = useLongPress({
     onTap: (e) => (done ? onChange(null) : markDone(e)),
-    onLongPress: toggleMinimum,
   });
 
   return (
-    <div className="flex items-stretch gap-2">
-      <button
-        key={pulseKey}
-        type="button"
-        disabled={state.paused}
-        aria-pressed={done}
-        {...press}
-        className={cn(rowClass, pulseKey > 0 && "animate-habit-pulse")}
-        style={{ "--accent-color": color } as React.CSSProperties}
-      >
-        <HabitIcon habit={habit} color={color} done={done} />
-        <span className="min-w-0 flex-1">
-          <RowTag categoryName={categoryName} color={color} time={time} planned={state.doneToday ? null : planned} />
-          <span className={cn("block truncate font-medium", done && "text-muted-foreground")}>
-            {habit.name}
-          </span>
-          <span className="block text-xs text-muted-foreground">
-            {state.paused
-              ? "En pausa"
-              : state.status === "minimum"
-                ? "Versión mínima ✓"
-                : periodText(habit, period) ?? (done ? "Hecho" : "Tocá para marcar")}
-          </span>
-        </span>
-      </button>
-      {!state.paused && (
-        <MinimumButton
-          active={state.status === "minimum"}
-          color={color}
-          onClick={(e) => toggleMinimum(e)}
-        />
-      )}
-    </div>
-  );
-}
-
-function MinimumButton({
-  active,
-  color,
-  onClick,
-}: {
-  active: boolean;
-  color: string;
-  onClick: (e: React.MouseEvent) => void;
-}) {
-  return (
     <button
+      key={pulseKey}
       type="button"
-      onClick={onClick}
-      aria-pressed={active}
-      aria-label="Versión mínima"
-      title="Versión mínima"
-      className="flex w-14 shrink-0 flex-col items-center justify-center rounded-2xl bg-card text-[10px] font-medium text-muted-foreground ring-1 ring-foreground/10 transition-colors active:scale-95"
-      style={active ? { color, boxShadow: `inset 0 0 0 1.5px ${color}` } : undefined}
+      disabled={state.paused}
+      aria-pressed={done}
+      {...press}
+      className={cn(rowClass, pulseKey > 0 && "animate-habit-pulse")}
+      style={{ "--accent-color": color } as React.CSSProperties}
     >
-      <Minus className="size-4" />
-      mín.
+      <HabitIcon habit={habit} color={color} done={done} />
+      <span className="min-w-0 flex-1">
+        <RowTag categoryName={categoryName} color={color} time={time} planned={state.doneToday ? null : planned} />
+        <span className={cn("block truncate font-medium", done && "text-muted-foreground")}>
+          {habit.name}
+        </span>
+        <span className="block text-xs text-muted-foreground">
+          {state.paused
+            ? "En pausa"
+            : state.status === "minimum"
+              ? "Versión mínima ✓"
+              : periodText(habit, period) ?? (done ? "Hecho" : "Tocá para marcar")}
+        </span>
+      </span>
     </button>
   );
 }
